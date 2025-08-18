@@ -4,15 +4,13 @@ LINTER = golangci-lint
 LINTER_VERSION = 2.4.0
 CURRENT_LINTER_VERSION := $(shell golangci-lint version 2>/dev/null | awk '{ print $$4 }')
 
-BUILD_TIME := $(shell LANG=en_US date +"%F_%T_%z")
+BUILD_TIME := $(shell LANG=en_US date +"%F")
 COMMIT := $(shell git rev-parse --short HEAD)
-BRANCH := $(shell git rev-parse --abbrev-ref HEAD)
 VERSION ?= $(shell git describe --tags ${COMMIT} 2>/dev/null | cut -c2-)
-VERSION := $(or $(VERSION),$(COMMIT))
+VERSION := $(or $(VERSION),dev)
 LD_FLAGS ?=
 LD_FLAGS += -X main.Version=$(VERSION)
 LD_FLAGS += -X main.Revision=$(COMMIT)
-LD_FLAGS += -X main.Branch=$(BRANCH)
 LD_FLAGS += -X main.BuildDate=$(BUILD_TIME)
 
 .PHONY: all dep lint build unused

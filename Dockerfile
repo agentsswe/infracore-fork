@@ -2,10 +2,10 @@ FROM golang:1.25-alpine AS builder
 
 WORKDIR /infracore
 
-RUN apk add make git
-
 COPY go.mod go.sum ./
 RUN go mod download
+
+RUN apk add make git
 
 COPY . .
 

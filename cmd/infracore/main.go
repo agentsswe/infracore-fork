@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -11,8 +13,8 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
-	"github.com/golang-migrate/migrate/v4/database/postgres"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/infradohq/infracore/internal/config"
 	"github.com/infradohq/infracore/internal/handler"
@@ -29,12 +31,18 @@ func main() {
 	}
 	defer logger.Sync()
 
+	logger.Info(
+		"Starting infracore",
+		zap.String("version", Version),
+		zap.String("revision", Revision),
+		zap.String("build_date", BuildDate))
+
 	cfg, err := config.Load()
 	if err != nil {
 		logger.Fatal("Failed to load config", zap.Error(err))
 	}
 
-	// Root context for graceful shutdown
+	// Root context (not strictly needed anymore, but good if repos/services use it)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -44,50 +52,56 @@ func main() {
 	}
 
 	// Run migrations
-	if err := runMigrations(cfg.DB.DSN); err != nil {
+	if err := runMigrations(cfg.DB.DSN, logger); err != nil {
 		logger.Fatal("Failed to run migrations", zap.Error(err))
 	}
 
-	userRepo := repository.NewUserRepository(db)
+	userRepo := repository.NewUserRepository(db, logger)
 	validator := validator.New()
-	authService := service.NewAuthService(userRepo, cfg.JWT.Secret, cfg.JWT.Expiry, validator)
-	authHandler := handler.NewAuthHandler(authService)
+	authService := service.NewAuthService(userRepo, cfg.JWT.Secret, cfg.JWT.Expiry, validator, logger)
+	authHandler := handler.NewAuthHandler(authService, logger)
 
-	srv := server.NewServer(logger, authHandler, cfg.JWT.Secret)
+	srv := server.NewServer(logger, authHandler, cfg.JWT.Secret, cfg.Server.Port)
 
-	// Handle graceful shutdown
+	// Start server in background
 	go func() {
-		sigCh := make(chan os.Signal, 1)
-		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-		<-sigCh
-		logger.Info("Received shutdown signal, stopping...")
-
-		// Create a context with timeout for shutdown
-		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer shutdownCancel()
-
-		// Close DB connection
-		if err := db.Close(shutdownCtx); err != nil {
-			logger.Error("Failed to close DB", zap.Error(err))
+		if err := srv.Run(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Fatal("Server failed", zap.Error(err))
 		}
-
-		// Cancel root context
-		cancel()
 	}()
 
-	if err := srv.Run(cfg.Server.Port); err != nil {
-		logger.Fatal("Server failed", zap.Error(err))
+	// Wait for shutdown signal
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+	<-sigCh
+	logger.Info("Received shutdown signal, stopping...")
+
+	// Create shutdown context with timeout
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer shutdownCancel()
+
+	// Stop accepting new requests, finish in-flight ones
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		logger.Error("Server shutdown failed", zap.Error(err))
 	}
+
+	// Close DB
+	if err := db.Close(shutdownCtx); err != nil {
+		logger.Error("Failed to close DB", zap.Error(err))
+	}
+
+	logger.Info("Shutdown complete")
 }
 
-func runMigrations(dsn string) error {
+func runMigrations(dsn string, logger *zap.Logger) error {
 	db, err := sql.Open("pgx", dsn)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
 
-	driver, err := postgres.WithInstance(db, &postgres.Config{})
+	logger.Debug("Starting database migrations", zap.String("dsn", dsn))
+	driver, err := pgx.WithInstance(db, &pgx.Config{})
 	if err != nil {
 		return err
 	}
@@ -95,5 +109,9 @@ func runMigrations(dsn string) error {
 	if err != nil {
 		return err
 	}
-	return m.Up()
+	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
+		return err
+	}
+	logger.Info("Database migrations completed successfully")
+	return nil
 }

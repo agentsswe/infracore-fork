@@ -18,9 +18,7 @@ services:
       retries: 5
 
   infracore:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    build: .
     ports:
       - "8080:8080"
     depends_on:

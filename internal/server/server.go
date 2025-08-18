@@ -1,35 +1,68 @@
 package server
 
 import (
+	"context"
+	"net/http"
+
+	"github.com/gin-contrib/requestid"
 	"github.com/gin-gonic/gin"
 	"github.com/infradohq/infracore/internal/handler"
+	"github.com/infradohq/infracore/internal/middleware"
 	"go.uber.org/zap"
 )
 
 type Server struct {
 	router *gin.Engine
 	logger *zap.Logger
+	http   *http.Server
 }
 
-func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, jwtSecret string) *Server {
+func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, jwtSecret string, port string) *Server {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery())
-	r.Use(gin.Logger())
+	r.Use(requestid.New(requestid.WithHandler(func(c *gin.Context, requestID string) {
+		c.Set("request_id", requestID)
+	})))
+	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{
+		Formatter: func(param gin.LogFormatterParams) string {
+			logger.Info("HTTP request",
+				zap.String("method", param.Method),
+				zap.String("path", param.Path),
+				zap.Int("status", param.StatusCode),
+				zap.String("client_ip", param.ClientIP),
+				zap.String("request_id", param.Keys["request_id"].(string)),
+				zap.Duration("latency", param.Latency),
+				zap.String("error", param.ErrorMessage))
+			return ""
+		},
+	}))
 
 	api := r.Group("/v1")
 	{
 		api.POST("/signup", authHandler.SignUp)
 		api.POST("/login", authHandler.Login)
-		// protected := api.Group("", middleware.JWTAuth(jwtSecret))
-		// {
-		// 	protected.POST("/async-job", authHandler.TriggerAsyncJob)
-		// }
+		protected := api.Group("", middleware.JWTAuth(jwtSecret))
+		{
+			protected.POST("/refresh-token", authHandler.RefreshToken)
+		}
 	}
 
-	return &Server{router: r, logger: logger}
+	// Wrap gin.Engine into http.Server
+	srv := &http.Server{
+		Addr:    port,
+		Handler: r,
+	}
+
+	return &Server{router: r, logger: logger, http: srv}
 }
 
-func (s *Server) Run(port string) error {
-	return s.router.Run(port)
+// Run starts the HTTP server (non-blocking, so use in goroutine)
+func (s *Server) Run() error {
+	return s.http.ListenAndServe()
+}
+
+// Shutdown gracefully stops the HTTP server
+func (s *Server) Shutdown(ctx context.Context) error {
+	return s.http.Shutdown(ctx)
 }

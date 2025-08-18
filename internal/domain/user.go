@@ -16,7 +16,16 @@ type User struct {
 	UpdatedAt time.Time `db:"updated_at"`
 }
 
+type RefreshToken struct {
+	Token     string    `db:"token"`
+	UserID    int64     `db:"user_id"`
+	ExpiresAt time.Time `db:"expires_at"`
+	CreatedAt time.Time `db:"created_at"`
+}
+
 type UserRepository interface {
 	Create(ctx context.Context, user *User) error
 	FindByUsername(ctx context.Context, username string) (*User, error)
+	CreateRefreshToken(ctx context.Context, token *RefreshToken) error
+	FindRefreshToken(ctx context.Context, token string) (*RefreshToken, error)
 }
