@@ -28,7 +28,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to init logger: %v", err)
 	}
-	defer logger.Sync()
+	defer func() {
+		if err := logger.Sync(); err != nil {
+			log.Fatalf("Failed to sync logger: %v", err)
+		}
+	}()
 
 	logger.Info(
 		"Starting infracore",
@@ -98,7 +102,11 @@ func runMigrations(dsn string, logger *zap.Logger) error {
 	if err != nil {
 		return err
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			logger.Error("Failed to close DB", zap.Error(err))
+		}
+	}()
 
 	logger.Debug("Starting database migrations", zap.String("dsn", dsn))
 	driver, err := pgx.WithInstance(db, &pgx.Config{})

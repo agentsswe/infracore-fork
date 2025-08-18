@@ -22,7 +22,7 @@ dep: ## Get the dependencies
 
 lintdeps: ## golangci-lint dependencies
 ifneq ($(CURRENT_LINTER_VERSION), $(LINTER_VERSION))
-	@curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(GOPATH)/bin v$(LINTER_VERSION)
+	@curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(shell go env GOPATH)/bin v$(LINTER_VERSION)
 endif
 
 lint: lintdeps ## to lint the files

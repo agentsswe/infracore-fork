@@ -12,7 +12,7 @@ type ValidationError struct {
 	Message string `json:"message"`
 }
 
-func SanitizeValidationErrors(err error, obj interface{}) []ValidationError {
+func SanitizeValidationErrors(err error, obj any) []ValidationError {
 	var validationErrors []ValidationError
 
 	if ve, ok := err.(validator.ValidationErrors); ok {
