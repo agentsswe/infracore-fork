@@ -4,4 +4,5 @@ db:
   dsn: "postgres://user:pass@localhost:5432/infracore?sslmode=disable"
 jwt:
   secret: "your-secret-key"
-  expiry: 24
+  expiry: 24h
+  refreshExpiry: 168h # 7 days

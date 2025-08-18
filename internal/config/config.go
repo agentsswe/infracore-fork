@@ -1,6 +1,10 @@
 package config
 
-import "github.com/spf13/viper"
+import (
+	"time"
+
+	"github.com/spf13/viper"
+)
 
 type Config struct {
 	Server struct {
@@ -10,8 +14,9 @@ type Config struct {
 		DSN string
 	}
 	JWT struct {
-		Secret string
-		Expiry int // hours
+		Secret        string
+		Expiry        time.Duration
+		RefreshExpiry time.Duration
 	}
 }
 

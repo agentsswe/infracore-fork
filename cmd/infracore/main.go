@@ -57,7 +57,7 @@ func main() {
 
 	userRepo := repository.NewUserRepository(db, logger)
 	validator := validator.New()
-	authService := service.NewAuthService(userRepo, cfg.JWT.Secret, cfg.JWT.Expiry, validator, logger)
+	authService := service.NewAuthService(userRepo, cfg.JWT.Secret, cfg.JWT.Expiry, cfg.JWT.RefreshExpiry, validator, logger)
 	authHandler := handler.NewAuthHandler(authService, logger)
 
 	srv := server.NewServer(logger, authHandler, cfg.JWT.Secret, cfg.Server.Addr)

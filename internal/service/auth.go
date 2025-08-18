@@ -14,20 +14,22 @@ import (
 )
 
 type AuthService struct {
-	userRepo  domain.UserRepository
-	jwtSecret string
-	jwtExpiry int // hours
-	validator *validator.Validate
-	logger    *zap.Logger
+	userRepo      domain.UserRepository
+	jwtSecret     string
+	jwtExpiry     time.Duration
+	refreshExpiry time.Duration
+	validator     *validator.Validate
+	logger        *zap.Logger
 }
 
-func NewAuthService(userRepo domain.UserRepository, jwtSecret string, jwtExpiry int, validator *validator.Validate, logger *zap.Logger) *AuthService {
+func NewAuthService(userRepo domain.UserRepository, jwtSecret string, jwtExpiry time.Duration, refreshExpiry time.Duration, validator *validator.Validate, logger *zap.Logger) *AuthService {
 	return &AuthService{
-		userRepo:  userRepo,
-		jwtSecret: jwtSecret,
-		jwtExpiry: jwtExpiry,
-		validator: validator,
-		logger:    logger,
+		userRepo:      userRepo,
+		jwtSecret:     jwtSecret,
+		jwtExpiry:     jwtExpiry,
+		refreshExpiry: refreshExpiry,
+		validator:     validator,
+		logger:        logger,
 	}
 }
 
@@ -142,14 +144,14 @@ func (s *AuthService) RefreshToken(ctx context.Context, refreshToken string) (st
 func (s *AuthService) generateAccessToken(userID int64) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"user_id": userID,
-		"exp":     time.Now().Add(time.Hour * time.Duration(s.jwtExpiry)).Unix(),
+		"exp":     time.Now().Add(s.jwtExpiry).Unix(),
 	})
 	return token.SignedString([]byte(s.jwtSecret))
 }
 
 func (s *AuthService) generateRefreshToken(ctx context.Context, userID int64) (string, error) {
 	token := uuid.New().String()
-	expiresAt := time.Now().Add(7 * 24 * time.Hour) // 7 days
+	expiresAt := time.Now().Add(s.refreshExpiry)
 	refreshToken := &domain.RefreshToken{
 		Token:     token,
 		UserID:    userID,
