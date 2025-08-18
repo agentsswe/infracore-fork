@@ -14,7 +14,6 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database/pgx/v5"
-	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/infradohq/infracore/internal/config"
 	"github.com/infradohq/infracore/internal/handler"
@@ -61,10 +60,11 @@ func main() {
 	authService := service.NewAuthService(userRepo, cfg.JWT.Secret, cfg.JWT.Expiry, validator, logger)
 	authHandler := handler.NewAuthHandler(authService, logger)
 
-	srv := server.NewServer(logger, authHandler, cfg.JWT.Secret, cfg.Server.Port)
+	srv := server.NewServer(logger, authHandler, cfg.JWT.Secret, cfg.Server.Addr)
 
 	// Start server in background
 	go func() {
+		logger.Info("Starting HTTP server", zap.String("addr", cfg.Server.Addr))
 		if err := srv.Run(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Fatal("Server failed", zap.Error(err))
 		}

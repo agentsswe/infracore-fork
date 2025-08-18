@@ -4,7 +4,7 @@ import "github.com/spf13/viper"
 
 type Config struct {
 	Server struct {
-		Port string
+		Addr string
 	}
 	DB struct {
 		DSN string

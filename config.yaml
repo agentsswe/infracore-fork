@@ -1,5 +1,5 @@
 server:
-  port: ":8080"
+  addr: ":8080"
 db:
   dsn: "postgres://user:pass@localhost:5432/infracore?sslmode=disable"
 jwt:
