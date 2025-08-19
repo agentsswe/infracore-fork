@@ -1,0 +1,39 @@
+version: 2
+
+project_name: infracore
+
+before:
+  hooks:
+    - make deps
+
+builds:
+  - main: ./cmd/infracore
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X main.Version={{.Version}}
+      - -X main.Revision={{.Commit}}
+      - -X main.BuildDate={{.Date}}
+
+dockers:
+  - dockerfile: ./deployments/release/Dockerfile
+    image_templates:
+      - ghcr.io/infradohq/infracore:{{ .Tag }}
+    extra_files:
+      - config.yaml
+      - migrations/
+
+checksum:
+  name_template: 'checksums.txt'
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  use: github-native
