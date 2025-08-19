@@ -1,0 +1,11 @@
+apiVersion: v2
+name: infracore
+description: A Helm chart for the infracore project
+version: 0.1.0
+appVersion: "0.1.0"
+type: application
+dependencies:
+  - name: postgresql
+    version: "16.7.26"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: postgresql.enabled

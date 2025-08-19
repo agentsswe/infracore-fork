@@ -1,2 +1,12 @@
 # Go builds
 /infracore
+
+# Helm
+deployments/charts/*/charts/
+deployments/charts/*/Chart.lock
+*.tgz
+# Helm unittest snapshots
+__snapshot__/
+*/__snapshot__/
+# Helm debug/template output
+.debug/
