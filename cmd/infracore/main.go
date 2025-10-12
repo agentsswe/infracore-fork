@@ -93,9 +93,8 @@ func main() {
 	}
 
 	// Close DB
-	if err := db.Close(shutdownCtx); err != nil {
-		logger.Error("Failed to close DB", zap.Error(err))
-	}
+	db.Close()
+	logger.Info("DB closed")
 
 	logger.Info("Shutdown complete")
 }

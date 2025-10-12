@@ -7,24 +7,25 @@ import (
 
 	"github.com/infradohq/infracore/internal/domain"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 )
 
 type userRepo struct {
-	db     *pgx.Conn
+	db     *pgxpool.Pool
 	logger *zap.Logger
 }
 
-func NewUserRepository(db *pgx.Conn, logger *zap.Logger) domain.UserRepository {
+func NewUserRepository(db *pgxpool.Pool, logger *zap.Logger) domain.UserRepository {
 	return &userRepo{db: db, logger: logger}
 }
 
-func NewDB(ctx context.Context, dsn string) (*pgx.Conn, error) {
-	conn, err := pgx.Connect(ctx, dsn)
+func NewDB(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		return nil, err
 	}
-	return conn, nil
+	return pool, nil
 }
 
 func (r *userRepo) Create(ctx context.Context, user *domain.User) error {

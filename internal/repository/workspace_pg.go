@@ -7,15 +7,16 @@ import (
 
 	"github.com/infradohq/infracore/internal/domain"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 )
 
 type workspaceRepo struct {
-	db     *pgx.Conn
+	db     *pgxpool.Pool
 	logger *zap.Logger
 }
 
-func NewWorkspaceRepository(db *pgx.Conn, logger *zap.Logger) domain.WorkspaceRepository {
+func NewWorkspaceRepository(db *pgxpool.Pool, logger *zap.Logger) domain.WorkspaceRepository {
 	return &workspaceRepo{db: db, logger: logger}
 }
 
