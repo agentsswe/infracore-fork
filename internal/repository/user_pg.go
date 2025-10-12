@@ -35,49 +35,48 @@ func (r *userRepo) Create(ctx context.Context, user *domain.User) error {
 	user.CreatedAt = now
 	user.UpdatedAt = now
 
-	query := `INSERT INTO users (username, email, password, first_name, last_name, created_at, updated_at) 
-              VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`
+	query := `INSERT INTO users (email, password, first_name, last_name, created_at, updated_at) 
+              VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`
 	r.logger.Debug("Executing create user query",
-		zap.String("username", user.Username),
 		zap.String("email", user.Email))
 	err := r.db.QueryRow(ctx, query,
-		user.Username, user.Email, user.Password, user.FirstName, user.LastName,
+		user.Email, user.Password, user.FirstName, user.LastName,
 		user.CreatedAt, user.UpdatedAt).Scan(&user.ID)
 	if err != nil {
 		r.logger.Error("Failed to create user",
-			zap.String("username", user.Username),
+			zap.String("email", user.Email),
 			zap.Error(err))
 		return err
 	}
 	r.logger.Info("User created successfully",
-		zap.String("username", user.Username),
+		zap.String("email", user.Email),
 		zap.Int64("user_id", user.ID))
 	return nil
 }
 
-func (r *userRepo) FindByUsername(ctx context.Context, username string) (*domain.User, error) {
+func (r *userRepo) FindByEmail(ctx context.Context, email string) (*domain.User, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
 	user := &domain.User{}
-	query := `SELECT id, username, email, password, first_name, last_name, created_at, updated_at 
-              FROM users WHERE username = $1 LIMIT 1`
-	r.logger.Debug("Executing find user by username query", zap.String("username", username))
-	err := r.db.QueryRow(ctx, query, username).Scan(
-		&user.ID, &user.Username, &user.Email, &user.Password,
+	query := `SELECT id, email, password, first_name, last_name, created_at, updated_at 
+              FROM users WHERE email = $1 LIMIT 1`
+	r.logger.Debug("Executing find user by email query", zap.String("email", email))
+	err := r.db.QueryRow(ctx, query, email).Scan(
+		&user.ID, &user.Email, &user.Password,
 		&user.FirstName, &user.LastName, &user.CreatedAt, &user.UpdatedAt)
 	if err == pgx.ErrNoRows {
-		r.logger.Warn("User not found", zap.String("username", username))
+		r.logger.Warn("User not found", zap.String("email", email))
 		return nil, errors.New("user not found")
 	}
 	if err != nil {
 		r.logger.Error("Failed to find user",
-			zap.String("username", username),
+			zap.String("email", email),
 			zap.Error(err))
 		return nil, err
 	}
 	r.logger.Info("User found",
-		zap.String("username", username),
+		zap.String("email", email),
 		zap.Int64("user_id", user.ID))
 	return user, nil
 }

@@ -7,7 +7,6 @@ import (
 
 type User struct {
 	ID        int64     `db:"id"`
-	Username  string    `db:"username" validate:"required,alphanum,max=50"`
 	Email     string    `db:"email" validate:"required,email,max=255"`
 	Password  string    `db:"password" validate:"required,min=8"`
 	FirstName string    `db:"first_name" validate:"required,max=50"`
@@ -25,7 +24,7 @@ type RefreshToken struct {
 
 type UserRepository interface {
 	Create(ctx context.Context, user *User) error
-	FindByUsername(ctx context.Context, username string) (*User, error)
+	FindByEmail(ctx context.Context, email string) (*User, error)
 	CreateRefreshToken(ctx context.Context, token *RefreshToken) error
 	FindRefreshToken(ctx context.Context, token string) (*RefreshToken, error)
 }

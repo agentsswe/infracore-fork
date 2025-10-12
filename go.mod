@@ -1,8 +1,9 @@
 module github.com/infradohq/infracore
 
-go 1.25.0
+go 1.21
 
 require (
+	github.com/gin-contrib/cors v1.7.0
 	github.com/gin-contrib/requestid v1.0.5
 	github.com/gin-gonic/gin v1.10.1
 	github.com/go-playground/validator/v10 v10.27.0

@@ -33,20 +33,18 @@ func NewAuthService(userRepo domain.UserRepository, jwtSecret string, jwtExpiry 
 	}
 }
 
-func (s *AuthService) SignUp(ctx context.Context, username, email, password, firstName, lastName string) error {
+func (s *AuthService) SignUp(ctx context.Context, email, password, firstName, lastName string) error {
 	user := &domain.User{
-		Username:  username,
 		Email:     email,
 		Password:  password,
 		FirstName: firstName,
 		LastName:  lastName,
 	}
 	s.logger.Debug("Validating signup request",
-		zap.String("username", username),
 		zap.String("email", email))
 	if err := s.validator.Struct(user); err != nil {
 		s.logger.Warn("Validation failed for signup",
-			zap.String("username", username),
+			zap.String("email", email),
 			zap.Error(err))
 		return err
 	}
@@ -54,7 +52,7 @@ func (s *AuthService) SignUp(ctx context.Context, username, email, password, fir
 	hashedPass, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		s.logger.Error("Failed to hash password",
-			zap.String("username", username),
+			zap.String("email", email),
 			zap.Error(err))
 		return err
 	}
@@ -62,35 +60,35 @@ func (s *AuthService) SignUp(ctx context.Context, username, email, password, fir
 	user.Password = string(hashedPass)
 	if err := s.userRepo.Create(ctx, user); err != nil {
 		s.logger.Error("Failed to create user in repository",
-			zap.String("username", username),
+			zap.String("email", email),
 			zap.Error(err))
 		return err
 	}
 	s.logger.Info("User signed up successfully",
-		zap.String("username", username))
+		zap.String("email", email))
 	return nil
 }
 
-func (s *AuthService) Login(ctx context.Context, username, password string) (string, string, error) {
-	s.logger.Debug("Processing login request", zap.String("username", username))
-	user, err := s.userRepo.FindByUsername(ctx, username)
+func (s *AuthService) Login(ctx context.Context, email, password string) (string, string, error) {
+	s.logger.Debug("Processing login request", zap.String("email", email))
+	user, err := s.userRepo.FindByEmail(ctx, email)
 	if err != nil {
 		s.logger.Warn("Login failed: user not found",
-			zap.String("username", username),
+			zap.String("email", email),
 			zap.Error(err))
-		return "", "", err
+		return "", "", errors.New("Invalid email or password")
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
 		s.logger.Warn("Login failed: invalid credentials",
-			zap.String("username", username))
-		return "", "", errors.New("invalid credentials")
+			zap.String("email", email))
+		return "", "", errors.New("Invalid email or password")
 	}
 
 	accessToken, err := s.generateAccessToken(user.ID)
 	if err != nil {
 		s.logger.Error("Failed to generate access token",
-			zap.String("username", username),
+			zap.String("email", email),
 			zap.Error(err))
 		return "", "", err
 	}
@@ -98,13 +96,13 @@ func (s *AuthService) Login(ctx context.Context, username, password string) (str
 	refreshToken, err := s.generateRefreshToken(ctx, user.ID)
 	if err != nil {
 		s.logger.Error("Failed to generate refresh token",
-			zap.String("username", username),
+			zap.String("email", email),
 			zap.Error(err))
 		return "", "", err
 	}
 
 	s.logger.Info("User logged in successfully",
-		zap.String("username", username),
+		zap.String("email", email),
 		zap.Int64("user_id", user.ID))
 	return accessToken, refreshToken, nil
 }

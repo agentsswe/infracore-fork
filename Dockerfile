@@ -1,4 +1,4 @@
-FROM golang:1.25-alpine AS builder
+FROM golang:1.23-alpine AS builder
 
 WORKDIR /infracore
 
@@ -9,7 +9,7 @@ RUN apk add make git
 
 COPY . .
 
-RUN make build
+RUN go mod tidy && make build
 
 FROM alpine:latest
 
