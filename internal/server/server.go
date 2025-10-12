@@ -56,6 +56,7 @@ func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, workspaceHa
 		protected := api.Group("", middleware.JWTAuth(jwtSecret))
 		{
 			protected.POST("/refresh-token", authHandler.RefreshToken)
+			protected.GET("/profile-info", authHandler.GetProfile)
 			protected.GET("/workspaces", workspaceHandler.ListWorkspaces)
 			protected.POST("/workspaces", workspaceHandler.CreateWorkspace)
 		}
