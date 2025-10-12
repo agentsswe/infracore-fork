@@ -18,7 +18,7 @@ type Server struct {
 	http   *http.Server
 }
 
-func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, jwtSecret string, port string) *Server {
+func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, workspaceHandler *handler.WorkspaceHandler, jwtSecret string, port string) *Server {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery())
@@ -56,6 +56,8 @@ func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, jwtSecret s
 		protected := api.Group("", middleware.JWTAuth(jwtSecret))
 		{
 			protected.POST("/refresh-token", authHandler.RefreshToken)
+			protected.GET("/workspaces", workspaceHandler.ListWorkspaces)
+			protected.POST("/workspaces", workspaceHandler.CreateWorkspace)
 		}
 	}
 

@@ -38,7 +38,7 @@ func JWTAuth(jwtSecret string) gin.HandlerFunc {
 			return
 		}
 
-		c.Set("user_id", claims["user_id"])
+		c.Set("user_uuid", claims["user_uuid"])
 		c.Next()
 	}
 }

@@ -15,6 +15,7 @@ import (
 
 type AuthService struct {
 	userRepo      domain.UserRepository
+	workspaceRepo domain.WorkspaceRepository
 	jwtSecret     string
 	jwtExpiry     time.Duration
 	refreshExpiry time.Duration
@@ -22,9 +23,10 @@ type AuthService struct {
 	logger        *zap.Logger
 }
 
-func NewAuthService(userRepo domain.UserRepository, jwtSecret string, jwtExpiry time.Duration, refreshExpiry time.Duration, validator *validator.Validate, logger *zap.Logger) *AuthService {
+func NewAuthService(userRepo domain.UserRepository, workspaceRepo domain.WorkspaceRepository, jwtSecret string, jwtExpiry time.Duration, refreshExpiry time.Duration, validator *validator.Validate, logger *zap.Logger) *AuthService {
 	return &AuthService{
 		userRepo:      userRepo,
+		workspaceRepo: workspaceRepo,
 		jwtSecret:     jwtSecret,
 		jwtExpiry:     jwtExpiry,
 		refreshExpiry: refreshExpiry,
@@ -64,8 +66,37 @@ func (s *AuthService) SignUp(ctx context.Context, email, password, firstName, la
 			zap.Error(err))
 		return err
 	}
-	s.logger.Info("User signed up successfully",
-		zap.String("email", email))
+
+	// Create default workspace for the user
+	workspace := &domain.Workspace{
+		Name:        "Default Workspace",
+		Description: "Your default workspace",
+	}
+	if err := s.workspaceRepo.Create(ctx, workspace); err != nil {
+		s.logger.Error("Failed to create default workspace",
+			zap.String("email", email),
+			zap.String("user_uuid", user.UUID),
+			zap.Error(err))
+		return err
+	}
+	s.logger.Info("Default workspace created",
+		zap.String("email", email),
+		zap.String("workspace_uuid", workspace.UUID))
+
+	// Assign workspace to user
+	if err := s.userRepo.AddWorkspace(ctx, user.UUID, workspace.UUID); err != nil {
+		s.logger.Error("Failed to assign workspace to user",
+			zap.String("email", email),
+			zap.String("user_uuid", user.UUID),
+			zap.String("workspace_uuid", workspace.UUID),
+			zap.Error(err))
+		return err
+	}
+
+	s.logger.Info("User signed up successfully with default workspace",
+		zap.String("email", email),
+		zap.String("user_uuid", user.UUID),
+		zap.String("workspace_uuid", workspace.UUID))
 	return nil
 }
 
@@ -85,7 +116,7 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (string
 		return "", "", errors.New("Invalid email or password")
 	}
 
-	accessToken, err := s.generateAccessToken(user.ID)
+	accessToken, err := s.generateAccessToken(user.UUID)
 	if err != nil {
 		s.logger.Error("Failed to generate access token",
 			zap.String("email", email),
@@ -93,7 +124,7 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (string
 		return "", "", err
 	}
 
-	refreshToken, err := s.generateRefreshToken(ctx, user.ID)
+	refreshToken, err := s.generateRefreshToken(ctx, user.UUID)
 	if err != nil {
 		s.logger.Error("Failed to generate refresh token",
 			zap.String("email", email),
@@ -103,7 +134,7 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (string
 
 	s.logger.Info("User logged in successfully",
 		zap.String("email", email),
-		zap.Int64("user_id", user.ID))
+		zap.String("user_uuid", user.UUID))
 	return accessToken, refreshToken, nil
 }
 
@@ -120,39 +151,39 @@ func (s *AuthService) RefreshToken(ctx context.Context, refreshToken string) (st
 	if time.Now().After(token.ExpiresAt) {
 		s.logger.Warn("Refresh token expired",
 			zap.String("token", refreshToken),
-			zap.Int64("user_id", token.UserID))
+			zap.String("user_uuid", token.UserUUID))
 		return "", errors.New("refresh token expired")
 	}
 
-	accessToken, err := s.generateAccessToken(token.UserID)
+	accessToken, err := s.generateAccessToken(token.UserUUID)
 	if err != nil {
 		s.logger.Error("Failed to generate new access token",
 			zap.String("token", refreshToken),
-			zap.Int64("user_id", token.UserID),
+			zap.String("user_uuid", token.UserUUID),
 			zap.Error(err))
 		return "", err
 	}
 
 	s.logger.Info("Access token refreshed successfully",
 		zap.String("token", refreshToken),
-		zap.Int64("user_id", token.UserID))
+		zap.String("user_uuid", token.UserUUID))
 	return accessToken, nil
 }
 
-func (s *AuthService) generateAccessToken(userID int64) (string, error) {
+func (s *AuthService) generateAccessToken(userUUID string) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"user_id": userID,
-		"exp":     time.Now().Add(s.jwtExpiry).Unix(),
+		"user_uuid": userUUID,
+		"exp":       time.Now().Add(s.jwtExpiry).Unix(),
 	})
 	return token.SignedString([]byte(s.jwtSecret))
 }
 
-func (s *AuthService) generateRefreshToken(ctx context.Context, userID int64) (string, error) {
+func (s *AuthService) generateRefreshToken(ctx context.Context, userUUID string) (string, error) {
 	token := uuid.New().String()
 	expiresAt := time.Now().Add(s.refreshExpiry)
 	refreshToken := &domain.RefreshToken{
 		Token:     token,
-		UserID:    userID,
+		UserUUID:  userUUID,
 		ExpiresAt: expiresAt,
 		CreatedAt: time.Now(),
 	}
