@@ -7,6 +7,7 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-contrib/requestid"
 	"github.com/gin-gonic/gin"
+	"github.com/infradohq/infracore/internal/config"
 	"github.com/infradohq/infracore/internal/handler"
 	"github.com/infradohq/infracore/internal/middleware"
 	"go.uber.org/zap"
@@ -18,20 +19,20 @@ type Server struct {
 	http   *http.Server
 }
 
-func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, workspaceHandler *handler.WorkspaceHandler, jwtSecret string, port string) *Server {
+func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, workspaceHandler *handler.WorkspaceHandler, cfg *config.Config) *Server {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery())
-	
+
 	// CORS middleware
 	r.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"http://localhost:3001", "http://localhost:3000"},
+		AllowOrigins:     cfg.CORS.AllowOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 		ExposeHeaders:    []string{"Content-Length"},
 		AllowCredentials: true,
 	}))
-	
+
 	r.Use(requestid.New(requestid.WithHandler(func(c *gin.Context, requestID string) {
 		c.Set("request_id", requestID)
 	})))
@@ -53,7 +54,7 @@ func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, workspaceHa
 	{
 		api.POST("/signup", authHandler.SignUp)
 		api.POST("/login", authHandler.Login)
-		protected := api.Group("", middleware.JWTAuth(jwtSecret))
+		protected := api.Group("", middleware.JWTAuth(cfg.JWT.Secret))
 		{
 			protected.POST("/refresh-token", authHandler.RefreshToken)
 			protected.GET("/profile-info", authHandler.GetProfile)
@@ -64,7 +65,7 @@ func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, workspaceHa
 
 	// Wrap gin.Engine into http.Server
 	srv := &http.Server{
-		Addr:    port,
+		Addr:    cfg.Server.Addr,
 		Handler: r,
 	}
 

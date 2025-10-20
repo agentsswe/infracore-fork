@@ -11,6 +11,9 @@ type Config struct {
 	Server struct {
 		Addr string
 	}
+	CORS struct {
+		AllowOrigins []string
+	}
 	DB struct {
 		DSN string
 	}

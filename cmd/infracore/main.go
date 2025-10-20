@@ -67,7 +67,7 @@ func main() {
 	authHandler := handler.NewAuthHandler(authService, logger)
 	workspaceHandler := handler.NewWorkspaceHandler(workspaceService, logger)
 
-	srv := server.NewServer(logger, authHandler, workspaceHandler, cfg.JWT.Secret, cfg.Server.Addr)
+	srv := server.NewServer(logger, authHandler, workspaceHandler, cfg)
 
 	// Start server in background
 	go func() {

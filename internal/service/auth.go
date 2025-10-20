@@ -107,13 +107,13 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (string
 		s.logger.Warn("Login failed: user not found",
 			zap.String("email", email),
 			zap.Error(err))
-		return "", "", errors.New("Invalid email or password")
+		return "", "", err
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
 		s.logger.Warn("Login failed: invalid credentials",
 			zap.String("email", email))
-		return "", "", errors.New("Invalid email or password")
+		return "", "", err
 	}
 
 	accessToken, err := s.generateAccessToken(user.UUID)
