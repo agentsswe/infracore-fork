@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/domain"
 	"go.uber.org/zap"
 )
@@ -21,19 +22,19 @@ func NewWorkspaceService(workspaceRepo domain.WorkspaceRepository, userRepo doma
 	}
 }
 
-func (s *WorkspaceService) CreateWorkspace(ctx context.Context, userUUID, name, description string) (*domain.Workspace, error) {
+func (s *WorkspaceService) CreateWorkspace(ctx context.Context, userUUID uuid.UUID, name, description string) (*domain.Workspace, error) {
 	workspace := &domain.Workspace{
 		Name:        name,
 		Description: description,
 	}
 
 	s.logger.Debug("Creating workspace",
-		zap.String("user_uuid", userUUID),
+		zap.String("user_uuid", userUUID.String()),
 		zap.String("name", name))
 
 	if err := s.workspaceRepo.Create(ctx, workspace); err != nil {
 		s.logger.Error("Failed to create workspace",
-			zap.String("user_uuid", userUUID),
+			zap.String("user_uuid", userUUID.String()),
 			zap.String("name", name),
 			zap.Error(err))
 		return nil, err
@@ -42,34 +43,34 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, userUUID, name, 
 	// Add workspace to user's workspace list
 	if err := s.userRepo.AddWorkspace(ctx, userUUID, workspace.UUID); err != nil {
 		s.logger.Error("Failed to add workspace to user",
-			zap.String("user_uuid", userUUID),
-			zap.String("workspace_uuid", workspace.UUID),
+			zap.String("user_uuid", userUUID.String()),
+			zap.String("workspace_uuid", workspace.UUID.String()),
 			zap.Error(err))
 		return nil, err
 	}
 
 	s.logger.Info("Workspace created and assigned to user",
-		zap.String("user_uuid", userUUID),
-		zap.String("workspace_uuid", workspace.UUID),
+		zap.String("user_uuid", userUUID.String()),
+		zap.String("workspace_uuid", workspace.UUID.String()),
 		zap.String("name", name))
 
 	return workspace, nil
 }
 
-func (s *WorkspaceService) ListUserWorkspaces(ctx context.Context, userUUID string) ([]*domain.Workspace, error) {
-	s.logger.Debug("Listing workspaces for user", zap.String("user_uuid", userUUID))
+func (s *WorkspaceService) ListUserWorkspaces(ctx context.Context, userUUID uuid.UUID) ([]*domain.Workspace, error) {
+	s.logger.Debug("Listing workspaces for user", zap.String("user_uuid", userUUID.String()))
 
 	// Get user to retrieve workspace UUIDs
 	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil {
 		s.logger.Error("Failed to find user",
-			zap.String("user_uuid", userUUID),
+			zap.String("user_uuid", userUUID.String()),
 			zap.Error(err))
 		return nil, err
 	}
 
 	if len(user.WorkspaceUUIDs) == 0 {
-		s.logger.Info("User has no workspaces", zap.String("user_uuid", userUUID))
+		s.logger.Info("User has no workspaces", zap.String("user_uuid", userUUID.String()))
 		return []*domain.Workspace{}, nil
 	}
 
@@ -79,7 +80,7 @@ func (s *WorkspaceService) ListUserWorkspaces(ctx context.Context, userUUID stri
 		workspace, err := s.workspaceRepo.FindByUUID(ctx, wsUUID)
 		if err != nil {
 			s.logger.Warn("Failed to find workspace, skipping",
-				zap.String("workspace_uuid", wsUUID),
+				zap.String("workspace_uuid", wsUUID.String()),
 				zap.Error(err))
 			continue
 		}
@@ -87,9 +88,8 @@ func (s *WorkspaceService) ListUserWorkspaces(ctx context.Context, userUUID stri
 	}
 
 	s.logger.Info("Workspaces listed successfully",
-		zap.String("user_uuid", userUUID),
+		zap.String("user_uuid", userUUID.String()),
 		zap.Int("count", len(workspaces)))
 
 	return workspaces, nil
 }
-

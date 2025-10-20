@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/service"
 	"go.uber.org/zap"
 )
@@ -139,8 +140,15 @@ func (h *AuthHandler) GetProfile(c *gin.Context) {
 		return
 	}
 
+	userUUIDParsed, err := uuid.Parse(userUUIDStr)
+	if err != nil {
+		logger.Warn("Invalid user UUID format")
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+
 	logger.Debug("Processing get profile request", zap.String("user_uuid", userUUIDStr))
-	user, err := h.authService.GetProfile(c.Request.Context(), userUUIDStr)
+	user, err := h.authService.GetProfile(c.Request.Context(), userUUIDParsed)
 	if err != nil {
 		logger.Error("Get profile failed", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch profile"})

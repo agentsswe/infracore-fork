@@ -75,28 +75,28 @@ func (s *AuthService) SignUp(ctx context.Context, email, password, firstName, la
 	if err := s.workspaceRepo.Create(ctx, workspace); err != nil {
 		s.logger.Error("Failed to create default workspace",
 			zap.String("email", email),
-			zap.String("user_uuid", user.UUID),
+			zap.String("user_uuid", user.UUID.String()),
 			zap.Error(err))
 		return err
 	}
 	s.logger.Info("Default workspace created",
 		zap.String("email", email),
-		zap.String("workspace_uuid", workspace.UUID))
+		zap.String("workspace_uuid", workspace.UUID.String()))
 
 	// Assign workspace to user
 	if err := s.userRepo.AddWorkspace(ctx, user.UUID, workspace.UUID); err != nil {
 		s.logger.Error("Failed to assign workspace to user",
 			zap.String("email", email),
-			zap.String("user_uuid", user.UUID),
-			zap.String("workspace_uuid", workspace.UUID),
+			zap.String("user_uuid", user.UUID.String()),
+			zap.String("workspace_uuid", workspace.UUID.String()),
 			zap.Error(err))
 		return err
 	}
 
 	s.logger.Info("User signed up successfully with default workspace",
 		zap.String("email", email),
-		zap.String("user_uuid", user.UUID),
-		zap.String("workspace_uuid", workspace.UUID))
+		zap.String("user_uuid", user.UUID.String()),
+		zap.String("workspace_uuid", workspace.UUID.String()))
 	return nil
 }
 
@@ -134,7 +134,7 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (string
 
 	s.logger.Info("User logged in successfully",
 		zap.String("email", email),
-		zap.String("user_uuid", user.UUID))
+		zap.String("user_uuid", user.UUID.String()))
 	return accessToken, refreshToken, nil
 }
 
@@ -151,7 +151,7 @@ func (s *AuthService) RefreshToken(ctx context.Context, refreshToken string) (st
 	if time.Now().After(token.ExpiresAt) {
 		s.logger.Warn("Refresh token expired",
 			zap.String("token", refreshToken),
-			zap.String("user_uuid", token.UserUUID))
+			zap.String("user_uuid", token.UserUUID.String()))
 		return "", errors.New("refresh token expired")
 	}
 
@@ -159,26 +159,26 @@ func (s *AuthService) RefreshToken(ctx context.Context, refreshToken string) (st
 	if err != nil {
 		s.logger.Error("Failed to generate new access token",
 			zap.String("token", refreshToken),
-			zap.String("user_uuid", token.UserUUID),
+			zap.String("user_uuid", token.UserUUID.String()),
 			zap.Error(err))
 		return "", err
 	}
 
 	s.logger.Info("Access token refreshed successfully",
 		zap.String("token", refreshToken),
-		zap.String("user_uuid", token.UserUUID))
+		zap.String("user_uuid", token.UserUUID.String()))
 	return accessToken, nil
 }
 
-func (s *AuthService) generateAccessToken(userUUID string) (string, error) {
+func (s *AuthService) generateAccessToken(userUUID uuid.UUID) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"user_uuid": userUUID,
+		"user_uuid": userUUID.String(),
 		"exp":       time.Now().Add(s.jwtExpiry).Unix(),
 	})
 	return token.SignedString([]byte(s.jwtSecret))
 }
 
-func (s *AuthService) generateRefreshToken(ctx context.Context, userUUID string) (string, error) {
+func (s *AuthService) generateRefreshToken(ctx context.Context, userUUID uuid.UUID) (string, error) {
 	token := uuid.New().String()
 	expiresAt := time.Now().Add(s.refreshExpiry)
 	refreshToken := &domain.RefreshToken{
@@ -193,18 +193,18 @@ func (s *AuthService) generateRefreshToken(ctx context.Context, userUUID string)
 	return token, nil
 }
 
-func (s *AuthService) GetProfile(ctx context.Context, userUUID string) (*domain.User, error) {
-	s.logger.Debug("Fetching user profile", zap.String("user_uuid", userUUID))
+func (s *AuthService) GetProfile(ctx context.Context, userUUID uuid.UUID) (*domain.User, error) {
+	s.logger.Debug("Fetching user profile", zap.String("user_uuid", userUUID.String()))
 	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil {
 		s.logger.Error("Failed to fetch user profile",
-			zap.String("user_uuid", userUUID),
+			zap.String("user_uuid", userUUID.String()),
 			zap.Error(err))
 		return nil, err
 	}
 
 	s.logger.Info("User profile fetched successfully",
-		zap.String("user_uuid", userUUID),
+		zap.String("user_uuid", userUUID.String()),
 		zap.String("email", user.Email))
 	return user, nil
 }

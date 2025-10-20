@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/service"
 	"go.uber.org/zap"
 )
@@ -27,10 +28,17 @@ type createWorkspaceRequest struct {
 
 func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 	requestID := c.GetString("request_id")
-	userUUID := c.GetString("user_uuid")
+	userUUIDStr := c.GetString("user_uuid")
 	logger := h.logger.With(
 		zap.String("request_id", requestID),
-		zap.String("user_uuid", userUUID))
+		zap.String("user_uuid", userUUIDStr))
+
+	userUUID, err := uuid.Parse(userUUIDStr)
+	if err != nil {
+		logger.Warn("Invalid user UUID format", zap.Error(err))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user UUID format"})
+		return
+	}
 
 	var req createWorkspaceRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -53,7 +61,7 @@ func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 		return
 	}
 	logger.Info("Workspace created successfully",
-		zap.String("workspace_uuid", workspace.UUID),
+		zap.String("workspace_uuid", workspace.UUID.String()),
 		zap.String("name", workspace.Name))
 	c.JSON(http.StatusCreated, gin.H{
 		"uuid":        workspace.UUID,
@@ -66,10 +74,17 @@ func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 
 func (h *WorkspaceHandler) ListWorkspaces(c *gin.Context) {
 	requestID := c.GetString("request_id")
-	userUUID := c.GetString("user_uuid")
+	userUUIDStr := c.GetString("user_uuid")
 	logger := h.logger.With(
 		zap.String("request_id", requestID),
-		zap.String("user_uuid", userUUID))
+		zap.String("user_uuid", userUUIDStr))
+
+	userUUID, err := uuid.Parse(userUUIDStr)
+	if err != nil {
+		logger.Warn("Invalid user UUID format", zap.Error(err))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user UUID format"})
+		return
+	}
 
 	logger.Debug("Processing list workspaces request")
 	workspaces, err := h.workspaceService.ListUserWorkspaces(c.Request.Context(), userUUID)
@@ -95,4 +110,3 @@ func (h *WorkspaceHandler) ListWorkspaces(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"workspaces": response})
 }
-

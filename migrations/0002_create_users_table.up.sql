@@ -12,4 +12,3 @@ CREATE TABLE users (
 
 CREATE INDEX idx_users_email ON users (email);
 CREATE INDEX idx_users_workspace_uuids ON users USING GIN (workspace_uuids);
-
