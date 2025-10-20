@@ -1,6 +1,6 @@
 module github.com/infradohq/infracore
 
-go 1.21
+go 1.25
 
 require (
 	github.com/gin-contrib/cors v1.7.0
