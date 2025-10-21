@@ -61,9 +61,9 @@ func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, userHandler
 	{
 		api.POST("/signup", authHandler.SignUp)
 		api.POST("/login", authHandler.Login)
-		api.GET("/regions", regionHandler.ListRegions)
 		protected := api.Group("", middleware.JWTAuth(cfg.JWT.Secret))
 		{
+			protected.GET("/regions", regionHandler.ListRegions)
 			protected.POST("/refresh-token", authHandler.RefreshToken)
 			protected.GET("/user", userHandler.GetSelf)
 			protected.GET("/workspaces", workspaceHandler.ListWorkspaces)
