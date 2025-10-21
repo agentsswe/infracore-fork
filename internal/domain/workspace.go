@@ -9,7 +9,7 @@ import (
 
 type Workspace struct {
 	UUID        uuid.UUID `db:"uuid"`
-	Name        string    `db:"name" validate:"required,max=255"`
+	Name        string    `db:"name"        validate:"required,max=255"`
 	Description string    `db:"description"`
 	CreatedAt   time.Time `db:"created_at"`
 	UpdatedAt   time.Time `db:"updated_at"`

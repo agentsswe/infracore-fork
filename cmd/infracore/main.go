@@ -28,8 +28,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to init logger: %v", err)
 	}
+
 	defer func() {
-		if err := logger.Sync(); err != nil {
+		err := logger.Sync()
+		if err != nil {
 			log.Fatalf("Failed to sync logger: %v", err)
 		}
 	}()
@@ -55,7 +57,8 @@ func main() {
 	}
 
 	// Run migrations
-	if err := runMigrations(cfg.DB.DSN, logger); err != nil {
+	err = runMigrations(cfg.DB.DSN, logger)
+	if err != nil {
 		logger.Fatal("Failed to run migrations", zap.Error(err))
 	}
 
@@ -74,7 +77,9 @@ func main() {
 	// Start server in background
 	go func() {
 		logger.Info("Starting HTTP server", zap.String("addr", cfg.Server.Addr))
-		if err := srv.Run(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+
+		err := srv.Run()
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Fatal("Server failed", zap.Error(err))
 		}
 	}()
@@ -90,7 +95,8 @@ func main() {
 	defer shutdownCancel()
 
 	// Stop accepting new requests, finish in-flight ones
-	if err := srv.Shutdown(shutdownCtx); err != nil {
+	err = srv.Shutdown(shutdownCtx)
+	if err != nil {
 		logger.Error("Server shutdown failed", zap.Error(err))
 	}
 
@@ -106,24 +112,32 @@ func runMigrations(dsn string, logger *zap.Logger) error {
 	if err != nil {
 		return err
 	}
+
 	defer func() {
-		if err := db.Close(); err != nil {
+		err := db.Close()
+		if err != nil {
 			logger.Error("Failed to close DB", zap.Error(err))
 		}
 	}()
 
 	logger.Debug("Starting database migrations", zap.String("dsn", dsn))
+
 	driver, err := pgx.WithInstance(db, &pgx.Config{})
 	if err != nil {
 		return err
 	}
+
 	m, err := migrate.NewWithDatabaseInstance("file://migrations", "postgres", driver)
 	if err != nil {
 		return err
 	}
-	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
+
+	err = m.Up()
+	if err != nil && !errors.Is(err, migrate.ErrNoChange) {
 		return err
 	}
+
 	logger.Info("Database migrations completed successfully")
+
 	return nil
 }

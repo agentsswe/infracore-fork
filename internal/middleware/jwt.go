@@ -14,6 +14,7 @@ func JWTAuth(jwtSecret string) gin.HandlerFunc {
 		if authHeader == "" {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Authorization header required"})
 			c.Abort()
+
 			return
 		}
 
@@ -22,12 +23,14 @@ func JWTAuth(jwtSecret string) gin.HandlerFunc {
 			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 				return nil, jwt.ErrSignatureInvalid
 			}
+
 			return []byte(jwtSecret), nil
 		})
 
 		if err != nil || !token.Valid {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid token"})
 			c.Abort()
+
 			return
 		}
 
@@ -35,6 +38,7 @@ func JWTAuth(jwtSecret string) gin.HandlerFunc {
 		if !ok {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid claims"})
 			c.Abort()
+
 			return
 		}
 

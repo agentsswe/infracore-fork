@@ -9,10 +9,10 @@ import (
 
 type User struct {
 	UUID           uuid.UUID   `db:"uuid"`
-	Email          string      `db:"email" validate:"required,email,max=255"`
-	Password       string      `db:"password" validate:"required,min=8"`
-	FirstName      string      `db:"first_name" validate:"required,max=50"`
-	LastName       string      `db:"last_name" validate:"required,max=50"`
+	Email          string      `db:"email"           validate:"required,email,max=255"`
+	Password       string      `db:"password"        validate:"required,min=8"`
+	FirstName      string      `db:"first_name"      validate:"required,max=50"`
+	LastName       string      `db:"last_name"       validate:"required,max=50"`
 	WorkspaceUUIDs []uuid.UUID `db:"workspace_uuids"`
 	IsVerified     bool        `db:"is_verified"`
 	CreatedAt      time.Time   `db:"created_at"`

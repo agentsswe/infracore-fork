@@ -32,20 +32,24 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, userUUID uuid.UU
 		zap.String("user_uuid", userUUID.String()),
 		zap.String("name", name))
 
-	if err := s.workspaceRepo.Create(ctx, workspace); err != nil {
+	err := s.workspaceRepo.Create(ctx, workspace)
+	if err != nil {
 		s.logger.Error("Failed to create workspace",
 			zap.String("user_uuid", userUUID.String()),
 			zap.String("name", name),
 			zap.Error(err))
+
 		return nil, err
 	}
 
 	// Add workspace to user's workspace list
-	if err := s.userRepo.AddWorkspace(ctx, userUUID, workspace.UUID); err != nil {
+	err = s.userRepo.AddWorkspace(ctx, userUUID, workspace.UUID)
+	if err != nil {
 		s.logger.Error("Failed to add workspace to user",
 			zap.String("user_uuid", userUUID.String()),
 			zap.String("workspace_uuid", workspace.UUID.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -66,11 +70,13 @@ func (s *WorkspaceService) ListUserWorkspaces(ctx context.Context, userUUID uuid
 		s.logger.Error("Failed to find user",
 			zap.String("user_uuid", userUUID.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
 
 	if len(user.WorkspaceUUIDs) == 0 {
 		s.logger.Info("User has no workspaces", zap.String("user_uuid", userUUID.String()))
+
 		return []*domain.Workspace{}, nil
 	}
 
@@ -82,8 +88,10 @@ func (s *WorkspaceService) ListUserWorkspaces(ctx context.Context, userUUID uuid
 			s.logger.Warn("Failed to find workspace, skipping",
 				zap.String("workspace_uuid", wsUUID.String()),
 				zap.Error(err))
+
 			continue
 		}
+
 		workspaces = append(workspaces, workspace)
 	}
 

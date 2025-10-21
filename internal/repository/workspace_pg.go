@@ -31,8 +31,10 @@ func (r *workspaceRepo) Create(ctx context.Context, workspace *domain.Workspace)
 
 	query := `INSERT INTO workspaces (name, description, created_at, updated_at)
               VALUES ($1, $2, $3, $4) RETURNING uuid`
+
 	r.logger.Debug("Executing create workspace query",
 		zap.String("name", workspace.Name))
+
 	err := r.db.QueryRow(ctx, query,
 		workspace.Name, workspace.Description,
 		workspace.CreatedAt, workspace.UpdatedAt).Scan(&workspace.UUID)
@@ -40,11 +42,14 @@ func (r *workspaceRepo) Create(ctx context.Context, workspace *domain.Workspace)
 		r.logger.Error("Failed to create workspace",
 			zap.String("name", workspace.Name),
 			zap.Error(err))
+
 		return err
 	}
+
 	r.logger.Info("Workspace created successfully",
 		zap.String("name", workspace.Name),
 		zap.String("workspace_uuid", workspace.UUID.String()))
+
 	return nil
 }
 
@@ -55,23 +60,28 @@ func (r *workspaceRepo) FindByUUID(ctx context.Context, uuid uuid.UUID) (*domain
 	workspace := &domain.Workspace{}
 	query := `SELECT uuid, name, description, created_at, updated_at 
               FROM workspaces WHERE uuid = $1 LIMIT 1`
+
 	r.logger.Debug("Executing find workspace by UUID query", zap.String("uuid", uuid.String()))
+
 	err := r.db.QueryRow(ctx, query, uuid).Scan(
 		&workspace.UUID, &workspace.Name, &workspace.Description,
 		&workspace.CreatedAt, &workspace.UpdatedAt)
-	if err == pgx.ErrNoRows {
+	if errors.Is(err, pgx.ErrNoRows) {
 		r.logger.Warn("Workspace not found", zap.String("uuid", uuid.String()))
-		return nil, errors.New("workspace not found")
-	}
-	if err != nil {
+
+		return nil, domain.ErrWorkspaceNotFound
+	} else if err != nil {
 		r.logger.Error("Failed to find workspace",
 			zap.String("uuid", uuid.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
+
 	r.logger.Info("Workspace found",
 		zap.String("uuid", uuid.String()),
 		zap.String("name", workspace.Name))
+
 	return workspace, nil
 }
 
@@ -84,9 +94,11 @@ func (r *workspaceRepo) Update(ctx context.Context, workspace *domain.Workspace)
 	query := `UPDATE workspaces 
               SET name = $1, description = $2, updated_at = $3
               WHERE uuid = $4`
+
 	r.logger.Debug("Executing update workspace query",
 		zap.String("uuid", workspace.UUID.String()),
 		zap.String("name", workspace.Name))
+
 	_, err := r.db.Exec(ctx, query,
 		workspace.Name, workspace.Description,
 		workspace.UpdatedAt, workspace.UUID)
@@ -95,11 +107,14 @@ func (r *workspaceRepo) Update(ctx context.Context, workspace *domain.Workspace)
 			zap.String("uuid", workspace.UUID.String()),
 			zap.String("name", workspace.Name),
 			zap.Error(err))
+
 		return err
 	}
+
 	r.logger.Info("Workspace updated successfully",
 		zap.String("uuid", workspace.UUID.String()),
 		zap.String("name", workspace.Name))
+
 	return nil
 }
 
@@ -108,15 +123,20 @@ func (r *workspaceRepo) Delete(ctx context.Context, uuid uuid.UUID) error {
 	defer cancel()
 
 	query := `DELETE FROM workspaces WHERE uuid = $1`
+
 	r.logger.Debug("Executing delete workspace query", zap.String("uuid", uuid.String()))
+
 	_, err := r.db.Exec(ctx, query, uuid)
 	if err != nil {
 		r.logger.Error("Failed to delete workspace",
 			zap.String("uuid", uuid.String()),
 			zap.Error(err))
+
 		return err
 	}
+
 	r.logger.Info("Workspace deleted successfully", zap.String("uuid", uuid.String()))
+
 	return nil
 }
 
@@ -128,6 +148,7 @@ func (r *workspaceRepo) List(ctx context.Context, limit, offset int) ([]*domain.
               FROM workspaces 
               ORDER BY created_at DESC
               LIMIT $1 OFFSET $2`
+
 	r.logger.Debug("Executing list workspaces query",
 		zap.Int("limit", limit),
 		zap.Int("offset", offset))
@@ -138,6 +159,7 @@ func (r *workspaceRepo) List(ctx context.Context, limit, offset int) ([]*domain.
 			zap.Int("limit", limit),
 			zap.Int("offset", offset),
 			zap.Error(err))
+
 		return nil, err
 	}
 	defer rows.Close()
@@ -145,18 +167,23 @@ func (r *workspaceRepo) List(ctx context.Context, limit, offset int) ([]*domain.
 	var workspaces []*domain.Workspace
 	for rows.Next() {
 		workspace := &domain.Workspace{}
+
 		err := rows.Scan(
 			&workspace.UUID, &workspace.Name, &workspace.Description,
 			&workspace.CreatedAt, &workspace.UpdatedAt)
 		if err != nil {
 			r.logger.Error("Failed to scan workspace row", zap.Error(err))
+
 			return nil, err
 		}
+
 		workspaces = append(workspaces, workspace)
 	}
 
-	if err = rows.Err(); err != nil {
+	err = rows.Err()
+	if err != nil {
 		r.logger.Error("Error iterating workspace rows", zap.Error(err))
+
 		return nil, err
 	}
 
@@ -164,5 +191,6 @@ func (r *workspaceRepo) List(ctx context.Context, limit, offset int) ([]*domain.
 		zap.Int("count", len(workspaces)),
 		zap.Int("limit", limit),
 		zap.Int("offset", offset))
+
 	return workspaces, nil
 }

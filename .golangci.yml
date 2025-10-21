@@ -1,1 +1,21 @@
 version: "2"
+linters:
+  default: all
+  disable:
+    - depguard
+    - wsl
+    - varnamelen
+    - revive
+    - lll
+    - funlen
+    - exhaustruct
+    - dupl
+    - ireturn
+    - godox
+    - mnd  # TODO: Enable mnd
+    - wrapcheck  # TODO: Enable wrapcheck
+  settings:
+    tagliatelle:
+      case:
+        rules:
+          json: snake

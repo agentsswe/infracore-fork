@@ -19,16 +19,19 @@ func NewUserService(userRepo domain.UserRepository, logger *zap.Logger) *UserSer
 
 func (s *UserService) GetByUUID(ctx context.Context, userUUID uuid.UUID) (*domain.User, error) {
 	s.logger.Debug("Fetching user by uuid", zap.String("user_uuid", userUUID.String()))
+
 	user, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil {
 		s.logger.Error("Failed to fetch user by uuid",
 			zap.String("user_uuid", userUUID.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
 
 	s.logger.Info("User fetched successfully",
 		zap.String("user_uuid", userUUID.String()),
 		zap.String("email", user.Email))
+
 	return user, nil
 }

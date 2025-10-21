@@ -1,7 +1,7 @@
 package main
 
 var (
-	Version   string = "dev"
-	Revision  string = "unknown"
-	BuildDate string = "unknown"
+	Version   string = "dev"     //nolint:gochecknoglobals
+	Revision  string = "unknown" //nolint:gochecknoglobals
+	BuildDate string = "unknown" //nolint:gochecknoglobals
 )

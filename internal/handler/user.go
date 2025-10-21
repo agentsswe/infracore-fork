@@ -30,6 +30,7 @@ func (h *UserHandler) GetSelf(c *gin.Context) {
 	if !exists {
 		logger.Warn("User UUID not found in context")
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+
 		return
 	}
 
@@ -37,6 +38,7 @@ func (h *UserHandler) GetSelf(c *gin.Context) {
 	if !ok {
 		logger.Warn("User UUID is not a string")
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+
 		return
 	}
 
@@ -44,14 +46,17 @@ func (h *UserHandler) GetSelf(c *gin.Context) {
 	if err != nil {
 		logger.Warn("Invalid user UUID format")
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+
 		return
 	}
 
 	logger.Debug("Processing get self request", zap.String("user_uuid", userUUIDStr))
+
 	user, err := h.userService.GetByUUID(c.Request.Context(), userUUIDParsed)
 	if err != nil {
 		logger.Error("Get user failed", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch user"})
+
 		return
 	}
 

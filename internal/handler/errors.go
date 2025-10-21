@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 
@@ -15,9 +16,10 @@ type ValidationError struct {
 func SanitizeValidationErrors(err error, obj any) []ValidationError {
 	var validationErrors []ValidationError
 
-	if ve, ok := err.(validator.ValidationErrors); ok {
+	var ve validator.ValidationErrors
+	if errors.As(err, &ve) {
 		t := reflect.TypeOf(obj)
-		if t.Kind() == reflect.Ptr {
+		if t.Kind() == reflect.Pointer {
 			t = t.Elem()
 		}
 
@@ -25,6 +27,7 @@ func SanitizeValidationErrors(err error, obj any) []ValidationError {
 			// Get JSON tag instead of struct field name
 			field, _ := t.FieldByName(e.StructField())
 			jsonTag := field.Tag.Get("json")
+
 			if jsonTag == "" {
 				jsonTag = strings.ToLower(e.Field())
 			} else {

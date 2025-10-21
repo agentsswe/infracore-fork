@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-contrib/requestid"
@@ -38,14 +39,20 @@ func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, userHandler
 	})))
 	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{
 		Formatter: func(param gin.LogFormatterParams) string {
+			requestID, ok := param.Keys["request_id"].(string)
+			if !ok {
+				requestID = ""
+			}
+
 			logger.Info("HTTP request",
 				zap.String("method", param.Method),
 				zap.String("path", param.Path),
 				zap.Int("status", param.StatusCode),
 				zap.String("client_ip", param.ClientIP),
-				zap.String("request_id", param.Keys["request_id"].(string)),
+				zap.String("request_id", requestID),
 				zap.Duration("latency", param.Latency),
 				zap.String("error", param.ErrorMessage))
+
 			return ""
 		},
 	}))
@@ -65,19 +72,20 @@ func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, userHandler
 
 	// Wrap gin.Engine into http.Server
 	srv := &http.Server{
-		Addr:    cfg.Server.Addr,
-		Handler: r,
+		Addr:              cfg.Server.Addr,
+		Handler:           r,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	return &Server{router: r, logger: logger, http: srv}
 }
 
-// Run starts the HTTP server (non-blocking, so use in goroutine)
+// Run starts the HTTP server (non-blocking, so use in goroutine).
 func (s *Server) Run() error {
 	return s.http.ListenAndServe()
 }
 
-// Shutdown gracefully stops the HTTP server
+// Shutdown gracefully stops the HTTP server.
 func (s *Server) Shutdown(ctx context.Context) error {
 	return s.http.Shutdown(ctx)
 }
