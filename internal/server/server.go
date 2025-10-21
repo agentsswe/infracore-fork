@@ -20,7 +20,7 @@ type Server struct {
 	http   *http.Server
 }
 
-func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, userHandler *handler.UserHandler, workspaceHandler *handler.WorkspaceHandler, cfg *config.Config) *Server {
+func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, userHandler *handler.UserHandler, workspaceHandler *handler.WorkspaceHandler, regionHandler *handler.RegionHandler, cfg *config.Config) *Server {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery())
@@ -61,6 +61,7 @@ func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, userHandler
 	{
 		api.POST("/signup", authHandler.SignUp)
 		api.POST("/login", authHandler.Login)
+		api.GET("/regions", regionHandler.ListRegions)
 		protected := api.Group("", middleware.JWTAuth(cfg.JWT.Secret))
 		{
 			protected.POST("/refresh-token", authHandler.RefreshToken)

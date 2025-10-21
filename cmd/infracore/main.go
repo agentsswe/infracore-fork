@@ -64,15 +64,18 @@ func main() {
 
 	userRepo := repository.NewUserRepository(db, logger)
 	workspaceRepo := repository.NewWorkspaceRepository(db, logger)
+	regionRepo := repository.NewRegionRepository(db, logger)
 	validator := validator.New()
 	authService := service.NewAuthService(userRepo, workspaceRepo, cfg.JWT.Secret, cfg.JWT.Expiry, cfg.JWT.RefreshExpiry, validator, logger)
 	workspaceService := service.NewWorkspaceService(workspaceRepo, userRepo, logger)
+	regionService := service.NewRegionService(regionRepo, logger)
 	authHandler := handler.NewAuthHandler(authService, logger)
 	userService := service.NewUserService(userRepo, logger)
 	userHandler := handler.NewUserHandler(userService, logger)
 	workspaceHandler := handler.NewWorkspaceHandler(workspaceService, logger)
+	regionHandler := handler.NewRegionHandler(regionService, logger)
 
-	srv := server.NewServer(logger, authHandler, userHandler, workspaceHandler, cfg)
+	srv := server.NewServer(logger, authHandler, userHandler, workspaceHandler, regionHandler, cfg)
 
 	// Start server in background
 	go func() {
