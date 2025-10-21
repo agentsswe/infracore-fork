@@ -5,25 +5,55 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/uptrace/bun"
 )
 
 type Cluster struct {
-	UUID            uuid.UUID  `db:"uuid"`
-	Name            string     `db:"name"              validate:"required,max=255"`
-	SeedClusterUUID uuid.UUID  `db:"seed_cluster_uuid" validate:"required"`
-	WorkspaceUUID   uuid.UUID  `db:"workspace_uuid"    validate:"required"`
-	Version         string     `db:"version"           validate:"required,max=50"`
-	NodeCIDR        string     `db:"node_cidr"         validate:"required,cidr"`
-	CreatedAt       time.Time  `db:"created_at"`
-	UpdatedAt       time.Time  `db:"updated_at"`
-	DeletedAt       *time.Time `db:"deleted_at"`
+	bun.BaseModel `bun:"table:clusters"`
+
+	UUID               uuid.UUID       `bun:"uuid,pk,type:uuid,default:gen_random_uuid(),nullzero"`
+	Name               string          `bun:"name,notnull" validate:"required,max=255"`
+	SeedClusterUUID    uuid.UUID       `bun:"seed_cluster_uuid,type:uuid,notnull,index:idx_clusters_seed_cluster_uuid" validate:"required"`
+	SeedCluster        *SeedCluster    `bun:"rel:belongs-to,join:seed_cluster_uuid=uuid"`
+	WorkspaceUUID      uuid.UUID       `bun:"workspace_uuid,type:uuid,notnull,index:idx_clusters_workspace_uuid" validate:"required"`
+	Workspace          *Workspace      `bun:"rel:belongs-to,join:workspace_uuid=uuid"`
+	ClusterVersionUUID uuid.UUID       `bun:"cluster_version_uuid,type:uuid,notnull" validate:"required"`
+	ClusterVersion     *ClusterVersion `bun:"rel:belongs-to,join:cluster_version_uuid=uuid"`
+	NodeCIDR           string          `bun:"node_cidr,notnull,type:cidr" validate:"required"`
+	PlanUUID           uuid.UUID       `bun:"plan_uuid,type:uuid,notnull" validate:"required"`
+	Plan               *Plan           `bun:"rel:belongs-to,join:plan_uuid=uuid"`
+	CreatedAt          time.Time       `bun:"created_at,notnull,default:now()"`
+	UpdatedAt          time.Time       `bun:"updated_at,notnull,default:now()"`
+	DeletedAt          *time.Time      `bun:"deleted_at,nullzero"`
+}
+
+// ResourceRequirements returns the resource requirements of the cluster
+func (c *Cluster) ResourceRequirements() (cpu, ram, storage uint64) {
+	if c.Plan == nil {
+		return 0, 0, 0
+	}
+
+	return c.Plan.ResourceRequirements()
+}
+
+// IsPlaced returns true if the cluster has been placed on a seed
+func (c *Cluster) IsPlaced() bool {
+	return c.SeedClusterUUID != uuid.Nil
+}
+
+// ClusterQueryOptions defines optional flags for cluster lookups.
+type ClusterQueryOptions struct {
+	IncludeDeleted        bool
+	PreloadPlan           bool
+	PreloadClusterVersion bool
 }
 
 type ClusterRepository interface {
 	Create(ctx context.Context, cluster *Cluster) error
 	FindByUUID(ctx context.Context, uuid uuid.UUID) (*Cluster, error)
-	FindByWorkspaceUUID(ctx context.Context, workspaceUUID uuid.UUID, includeDeleted bool) ([]*Cluster, error)
+	FindByWorkspaceUUID(ctx context.Context, workspaceUUID uuid.UUID, opts ClusterQueryOptions) ([]*Cluster, error)
 	FindBySeedClusterUUID(ctx context.Context, seedClusterUUID uuid.UUID, includeDeleted bool) ([]*Cluster, error)
+	FindWorkspaceUUID(ctx context.Context, clusterUUID uuid.UUID) (uuid.UUID, error)
 	Update(ctx context.Context, cluster *Cluster) error
 	Delete(ctx context.Context, uuid uuid.UUID) error
 	List(ctx context.Context, limit, offset int, includeDeleted bool) ([]*Cluster, error)

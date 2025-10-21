@@ -5,21 +5,47 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/uptrace/bun"
 )
 
 type SeedCluster struct {
-	UUID             uuid.UUID `db:"uuid"`
-	Slug             string    `db:"slug"              validate:"required,max=255"`
-	RegionUUID       uuid.UUID `db:"region_uuid"       validate:"required"`
-	Endpoint         string    `db:"endpoint"          validate:"required,max=255"`
-	CPUCapacity      int64     `db:"cpu_capacity"      validate:"required,min=0"`
-	RAMCapacity      int64     `db:"ram_capacity"      validate:"required,min=0"`
-	StorageCapacity  int64     `db:"storage_capacity"  validate:"required,min=0"`
-	CPUAllocated     int64     `db:"cpu_allocated"     validate:"min=0"`
-	RAMAllocated     int64     `db:"ram_allocated"     validate:"min=0"`
-	StorageAllocated int64     `db:"storage_allocated" validate:"min=0"`
-	CreatedAt        time.Time `db:"created_at"`
-	UpdatedAt        time.Time `db:"updated_at"`
+	bun.BaseModel `bun:"table:seed_clusters"`
+
+	UUID         uuid.UUID  `bun:"uuid,pk,type:uuid,default:gen_random_uuid(),nullzero"`
+	Slug         string     `bun:"slug,notnull,unique"`
+	RegionUUID   uuid.UUID  `bun:"region_uuid,type:uuid,notnull" validate:"required"`
+	Region       *Region    `bun:"rel:belongs-to,join:region_uuid=uuid"`
+	Enabled      bool       `bun:"enabled,notnull,default:false"`
+	CPUCapacity  uint64     `bun:"cpu_capacity,notnull,type:bigint" validate:"required"`
+	RAMCapacity  uint64     `bun:"ram_capacity,notnull,type:bigint" validate:"required"`
+	CPUAllocated uint64     `bun:"cpu_allocated,notnull,type:bigint,default:0"`
+	RAMAllocated uint64     `bun:"ram_allocated,notnull,type:bigint,default:0"`
+	CreatedAt    time.Time  `bun:"created_at,notnull,default:now()"`
+	UpdatedAt    time.Time  `bun:"updated_at,notnull,default:now()"`
+	Clusters     []*Cluster `bun:"rel:has-many,join:uuid=seed_cluster_uuid,omitempty"`
+}
+
+// AvailableResources returns the available resources on the seed
+func (s *SeedCluster) AvailableResources() (cpu, ram uint64) {
+	return s.CPUCapacity - s.CPUAllocated,
+		s.RAMCapacity - s.RAMAllocated
+}
+
+// UtilizationPercent returns resource utilization as percentage
+func (s *SeedCluster) UtilizationPercent() (cpu, ram float64) {
+	if s.CPUCapacity > 0 {
+		cpu = float64(s.CPUAllocated) / float64(s.CPUCapacity) * 100
+	}
+	if s.RAMCapacity > 0 {
+		ram = float64(s.RAMAllocated) / float64(s.RAMCapacity) * 100
+	}
+	return
+}
+
+// CanFit checks if the seed can accommodate the requested resources
+func (s *SeedCluster) CanFit(cpuReq, ramReq uint64) bool {
+	availCPU, availRAM := s.AvailableResources()
+	return availCPU >= cpuReq && availRAM >= ramReq
 }
 
 type SeedClusterRepository interface {
@@ -28,5 +54,9 @@ type SeedClusterRepository interface {
 	FindByUUID(ctx context.Context, uuid uuid.UUID) (*SeedCluster, error)
 	FindBySlug(ctx context.Context, slug string) (*SeedCluster, error)
 	List(ctx context.Context, limit, offset int, regionUUID *uuid.UUID) ([]*SeedCluster, error)
+	ListActive(ctx context.Context, regionUUID *uuid.UUID) ([]*SeedCluster, error)
 	Update(ctx context.Context, seedCluster *SeedCluster) error
+	UpdateResources(ctx context.Context, uuid uuid.UUID, cpuAlloc, ramAlloc uint64) error
+	IncrementAllocation(ctx context.Context, uuid uuid.UUID, cpuDelta, ramDelta uint64) error
+	DecrementAllocation(ctx context.Context, uuid uuid.UUID, cpuDelta, ramDelta uint64) error
 }

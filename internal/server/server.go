@@ -11,6 +11,7 @@ import (
 	"github.com/infradohq/infracore/internal/config"
 	"github.com/infradohq/infracore/internal/handler"
 	"github.com/infradohq/infracore/internal/middleware"
+	"github.com/infradohq/infracore/internal/service"
 	"go.uber.org/zap"
 )
 
@@ -20,7 +21,16 @@ type Server struct {
 	http   *http.Server
 }
 
-func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, userHandler *handler.UserHandler, workspaceHandler *handler.WorkspaceHandler, regionHandler *handler.RegionHandler, cfg *config.Config) *Server {
+func NewServer(
+	logger *zap.Logger,
+	authHandler *handler.AuthHandler,
+	userHandler *handler.UserHandler,
+	workspaceHandler *handler.WorkspaceHandler,
+	regionHandler *handler.RegionHandler,
+	clusterHandler *handler.ClusterHandler,
+	regionService *service.RegionService,
+	cfg *config.Config,
+) *Server {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery())
@@ -37,6 +47,7 @@ func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, userHandler
 	r.Use(requestid.New(requestid.WithHandler(func(c *gin.Context, requestID string) {
 		c.Set("request_id", requestID)
 	})))
+	r.Use(middleware.RegionEnforcer(regionService, logger))
 	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{
 		Formatter: func(param gin.LogFormatterParams) string {
 			requestID, ok := param.Keys["request_id"].(string)
@@ -61,13 +72,23 @@ func NewServer(logger *zap.Logger, authHandler *handler.AuthHandler, userHandler
 	{
 		api.POST("/signup", authHandler.SignUp)
 		api.POST("/login", authHandler.Login)
+
 		protected := api.Group("", middleware.JWTAuth(cfg.JWT.Secret))
 		{
-			protected.GET("/regions", regionHandler.ListRegions)
+			// Auth & User
 			protected.POST("/refresh-token", authHandler.RefreshToken)
 			protected.GET("/user", userHandler.GetSelf)
+
+			// Workspaces
 			protected.GET("/workspaces", workspaceHandler.ListWorkspaces)
 			protected.POST("/workspaces", workspaceHandler.CreateWorkspace)
+
+			// Regions
+			protected.GET("/regions", regionHandler.ListRegions)
+
+			protected.POST("/workspaces/:workspace_uuid/clusters", clusterHandler.CreateCluster)
+			protected.GET("/clusters/:uuid", clusterHandler.GetCluster)
+			protected.GET("/workspaces/:workspace_uuid/clusters", clusterHandler.ListClusters)
 		}
 	}
 

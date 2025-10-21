@@ -2,32 +2,23 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/domain"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/uptrace/bun"
 	"go.uber.org/zap"
 )
 
 type userRepo struct {
-	db     *pgxpool.Pool
+	db     *bun.DB
 	logger *zap.Logger
 }
 
-func NewUserRepository(db *pgxpool.Pool, logger *zap.Logger) domain.UserRepository {
+func NewUserRepository(db *bun.DB, logger *zap.Logger) domain.UserRepository {
 	return &userRepo{db: db, logger: logger}
-}
-
-func NewDB(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
-	pool, err := pgxpool.New(ctx, dsn)
-	if err != nil {
-		return nil, err
-	}
-
-	return pool, nil
 }
 
 func (r *userRepo) Create(ctx context.Context, user *domain.User) error {
@@ -37,22 +28,19 @@ func (r *userRepo) Create(ctx context.Context, user *domain.User) error {
 	now := time.Now()
 	user.CreatedAt = now
 	user.UpdatedAt = now
-	user.IsVerified = true // Set user as verified upon signup
+	user.IsVerified = true
 
-	query := `INSERT INTO users (email, password, first_name, last_name, is_verified, created_at, updated_at) 
-              VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING uuid`
+	r.logger.Debug("Creating user", zap.String("email", user.Email))
 
-	r.logger.Debug("Executing create user query",
-		zap.String("email", user.Email))
-
-	err := r.db.QueryRow(ctx, query,
-		user.Email, user.Password, user.FirstName, user.LastName,
-		user.IsVerified, user.CreatedAt, user.UpdatedAt).Scan(&user.UUID)
+	_, err := r.db.NewInsert().
+		Model(user).
+		ExcludeColumn("UUID").
+		Returning("uuid").
+		Exec(ctx)
 	if err != nil {
 		r.logger.Error("Failed to create user",
 			zap.String("email", user.Email),
 			zap.Error(err))
-
 		return err
 	}
 
@@ -68,66 +56,62 @@ func (r *userRepo) FindByEmail(ctx context.Context, email string) (*domain.User,
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	user := &domain.User{}
-	query := `SELECT uuid, email, password, first_name, last_name, workspace_uuids, is_verified, created_at, updated_at 
-              FROM users WHERE email = $1 LIMIT 1`
+	user := new(domain.User)
 
-	r.logger.Debug("Executing find user by email query", zap.String("email", email))
+	r.logger.Debug("Finding user by email", zap.String("email", email))
 
-	err := r.db.QueryRow(ctx, query, email).Scan(
-		&user.UUID, &user.Email, &user.Password,
-		&user.FirstName, &user.LastName, &user.WorkspaceUUIDs, &user.IsVerified, &user.CreatedAt, &user.UpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	err := r.db.NewSelect().
+		Model(user).
+		Where("email = ?", email).
+		Limit(1).
+		Scan(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("User not found", zap.String("email", email))
-
 		return nil, domain.ErrUserNotFound
-	} else if err != nil {
-		r.logger.Error("Failed to find user",
+	}
+	if err != nil {
+		r.logger.Error("Failed to find user by email",
 			zap.String("email", email),
 			zap.Error(err))
-
 		return nil, err
 	}
 
 	r.logger.Info("User found",
 		zap.String("email", email),
 		zap.String("user_uuid", user.UUID.String()),
-		zap.Bool("is_verified", user.IsVerified),
-		zap.Int("workspace_count", len(user.WorkspaceUUIDs)))
+		zap.Bool("is_verified", user.IsVerified))
 
 	return user, nil
 }
 
-func (r *userRepo) FindByUUID(ctx context.Context, uuid uuid.UUID) (*domain.User, error) {
+func (r *userRepo) FindByUUID(ctx context.Context, userUUID uuid.UUID) (*domain.User, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	user := &domain.User{}
-	query := `SELECT uuid, email, password, first_name, last_name, workspace_uuids, is_verified, created_at, updated_at 
-              FROM users WHERE uuid = $1 LIMIT 1`
+	user := new(domain.User)
 
-	r.logger.Debug("Executing find user by UUID query", zap.String("uuid", uuid.String()))
+	r.logger.Debug("Finding user by UUID", zap.String("uuid", userUUID.String()))
 
-	err := r.db.QueryRow(ctx, query, uuid).Scan(
-		&user.UUID, &user.Email, &user.Password,
-		&user.FirstName, &user.LastName, &user.WorkspaceUUIDs, &user.IsVerified, &user.CreatedAt, &user.UpdatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		r.logger.Warn("User not found", zap.String("uuid", uuid.String()))
-
+	err := r.db.NewSelect().
+		Model(user).
+		Where("uuid = ?", userUUID).
+		Limit(1).
+		Scan(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		r.logger.Warn("User not found", zap.String("uuid", userUUID.String()))
 		return nil, domain.ErrUserNotFound
-	} else if err != nil {
-		r.logger.Error("Failed to find user",
-			zap.String("uuid", uuid.String()),
+	}
+	if err != nil {
+		r.logger.Error("Failed to find user by UUID",
+			zap.String("uuid", userUUID.String()),
 			zap.Error(err))
-
 		return nil, err
 	}
 
 	r.logger.Info("User found",
-		zap.String("user_uuid", user.UUID.String()),
 		zap.String("email", user.Email),
-		zap.Bool("is_verified", user.IsVerified),
-		zap.Int("workspace_count", len(user.WorkspaceUUIDs)))
+		zap.String("user_uuid", user.UUID.String()),
+		zap.Bool("is_verified", user.IsVerified))
 
 	return user, nil
 }
@@ -136,23 +120,34 @@ func (r *userRepo) AddWorkspace(ctx context.Context, userUUID, workspaceUUID uui
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	query := `UPDATE users 
-              SET workspace_uuids = array_append(workspace_uuids, $1::uuid), 
-                  updated_at = $2 
-              WHERE uuid = $3 
-              AND NOT ($1::uuid = ANY(workspace_uuids))`
-
-	r.logger.Debug("Executing add workspace to user query",
+	r.logger.Debug("Adding workspace to user",
 		zap.String("user_uuid", userUUID.String()),
 		zap.String("workspace_uuid", workspaceUUID.String()))
 
-	_, err := r.db.Exec(ctx, query, workspaceUUID, time.Now(), userUUID)
+	_, err := r.db.NewInsert().
+		Model(&domain.UserWorkspace{
+			UserUUID:      userUUID,
+			WorkspaceUUID: workspaceUUID,
+		}).
+		On("CONFLICT (user_uuid, workspace_uuid) DO NOTHING").
+		Exec(ctx)
 	if err != nil {
 		r.logger.Error("Failed to add workspace to user",
 			zap.String("user_uuid", userUUID.String()),
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.Error(err))
+		return err
+	}
 
+	_, err = r.db.NewUpdate().
+		Model((*domain.User)(nil)).
+		Set("updated_at = ?", time.Now()).
+		Where("uuid = ?", userUUID).
+		Exec(ctx)
+	if err != nil {
+		r.logger.Error("Failed to update user timestamp after workspace add",
+			zap.String("user_uuid", userUUID.String()),
+			zap.Error(err))
 		return err
 	}
 
@@ -167,22 +162,38 @@ func (r *userRepo) RemoveWorkspace(ctx context.Context, userUUID, workspaceUUID 
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	query := `UPDATE users 
-              SET workspace_uuids = array_remove(workspace_uuids, $1::uuid), 
-                  updated_at = $2 
-              WHERE uuid = $3`
-
-	r.logger.Debug("Executing remove workspace from user query",
+	r.logger.Debug("Removing workspace from user",
 		zap.String("user_uuid", userUUID.String()),
 		zap.String("workspace_uuid", workspaceUUID.String()))
 
-	_, err := r.db.Exec(ctx, query, workspaceUUID, time.Now(), userUUID)
+	res, err := r.db.NewDelete().
+		Model((*domain.UserWorkspace)(nil)).
+		Where("user_uuid = ?", userUUID).
+		Where("workspace_uuid = ?", workspaceUUID).
+		Exec(ctx)
 	if err != nil {
 		r.logger.Error("Failed to remove workspace from user",
 			zap.String("user_uuid", userUUID.String()),
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.Error(err))
+		return err
+	}
 
+	if count, _ := res.RowsAffected(); count == 0 {
+		r.logger.Warn("Workspace not associated with user",
+			zap.String("user_uuid", userUUID.String()),
+			zap.String("workspace_uuid", workspaceUUID.String()))
+	}
+
+	_, err = r.db.NewUpdate().
+		Model((*domain.User)(nil)).
+		Set("updated_at = ?", time.Now()).
+		Where("uuid = ?", userUUID).
+		Exec(ctx)
+	if err != nil {
+		r.logger.Error("Failed to update user timestamp after workspace removal",
+			zap.String("user_uuid", userUUID.String()),
+			zap.Error(err))
 		return err
 	}
 
@@ -193,25 +204,81 @@ func (r *userRepo) RemoveWorkspace(ctx context.Context, userUUID, workspaceUUID 
 	return nil
 }
 
-func (r *userRepo) CreateRefreshToken(ctx context.Context, token *domain.RefreshToken) error {
-	// TODO: I need a cleanup to drop these refresh tokens from database that has already been expired
+func (r *userRepo) EnsureWorkspaceMembership(ctx context.Context, userUUID, workspaceUUID uuid.UUID) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	query := `INSERT INTO refresh_tokens (token, user_uuid, expires_at, created_at) 
-              VALUES ($1, $2, $3, $4)`
+	r.logger.Debug("Ensuring user workspace membership",
+		zap.String("user_uuid", userUUID.String()),
+		zap.String("workspace_uuid", workspaceUUID.String()))
 
-	r.logger.Debug("Executing create refresh token query",
+	exists, err := r.db.NewSelect().
+		Model((*domain.UserWorkspace)(nil)).
+		Where("user_uuid = ?", userUUID).
+		Where("workspace_uuid = ?", workspaceUUID).
+		Exists(ctx)
+	if err != nil {
+		r.logger.Error("Failed to check user workspace membership",
+			zap.String("user_uuid", userUUID.String()),
+			zap.String("workspace_uuid", workspaceUUID.String()),
+			zap.Error(err))
+		return err
+	}
+
+	if !exists {
+		r.logger.Warn("User does not belong to workspace",
+			zap.String("user_uuid", userUUID.String()),
+			zap.String("workspace_uuid", workspaceUUID.String()))
+		return domain.ErrForbidden
+	}
+
+	return nil
+}
+
+func (r *userRepo) ListWorkspaceUUIDs(ctx context.Context, userUUID uuid.UUID) ([]uuid.UUID, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	r.logger.Debug("Listing workspace memberships for user",
+		zap.String("user_uuid", userUUID.String()))
+
+	var workspaceUUIDs []uuid.UUID
+	err := r.db.NewSelect().
+		Model((*domain.UserWorkspace)(nil)).
+		Column("workspace_uuid").
+		Where("user_uuid = ?", userUUID).
+		Scan(ctx, &workspaceUUIDs)
+	if err != nil {
+		r.logger.Error("Failed to query user workspace memberships",
+			zap.String("user_uuid", userUUID.String()),
+			zap.Error(err))
+		return nil, err
+	}
+
+	r.logger.Info("Listed user workspace memberships",
+		zap.String("user_uuid", userUUID.String()),
+		zap.Int("count", len(workspaceUUIDs)))
+
+	return workspaceUUIDs, nil
+}
+
+func (r *userRepo) CreateRefreshToken(ctx context.Context, token *domain.RefreshToken) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	r.logger.Debug("Creating refresh token",
 		zap.String("token", token.Token),
 		zap.String("user_uuid", token.UserUUID.String()))
 
-	_, err := r.db.Exec(ctx, query, token.Token, token.UserUUID, token.ExpiresAt, token.CreatedAt)
+	_, err := r.db.NewInsert().
+		Model(token).
+		ExcludeColumn("User").
+		Exec(ctx)
 	if err != nil {
 		r.logger.Error("Failed to create refresh token",
 			zap.String("token", token.Token),
 			zap.String("user_uuid", token.UserUUID.String()),
 			zap.Error(err))
-
 		return err
 	}
 
@@ -226,23 +293,23 @@ func (r *userRepo) FindRefreshToken(ctx context.Context, token string) (*domain.
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	refreshToken := &domain.RefreshToken{}
-	query := `SELECT token, user_uuid, expires_at, created_at 
-              FROM refresh_tokens WHERE token = $1 LIMIT 1`
+	refreshToken := new(domain.RefreshToken)
 
-	r.logger.Debug("Executing find refresh token query", zap.String("token", token))
+	r.logger.Debug("Finding refresh token", zap.String("token", token))
 
-	err := r.db.QueryRow(ctx, query, token).Scan(
-		&refreshToken.Token, &refreshToken.UserUUID, &refreshToken.ExpiresAt, &refreshToken.CreatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	err := r.db.NewSelect().
+		Model(refreshToken).
+		Where("token = ?", token).
+		Limit(1).
+		Scan(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("Refresh token not found", zap.String("token", token))
-
 		return nil, domain.ErrRefreshTokenNotFound
-	} else if err != nil {
+	}
+	if err != nil {
 		r.logger.Error("Failed to find refresh token",
 			zap.String("token", token),
 			zap.Error(err))
-
 		return nil, err
 	}
 

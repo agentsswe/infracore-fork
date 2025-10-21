@@ -40,3 +40,30 @@ func (s *RegionService) ListRegions(ctx context.Context, limit, offset int, enab
 
 	return regions, nil
 }
+
+func (s *RegionService) ResolveByName(ctx context.Context, name string) (*domain.Region, error) {
+	s.logger.Debug("Resolving region by name", zap.String("name", name))
+
+	region, err := s.regionRepo.FindByName(ctx, name)
+	if err != nil {
+		s.logger.Warn("Failed to resolve region by name",
+			zap.String("name", name),
+			zap.Error(err))
+
+		return nil, err
+	}
+
+	if !region.Enabled {
+		s.logger.Warn("Region is disabled",
+			zap.String("name", region.Name),
+			zap.String("uuid", region.UUID.String()))
+
+		return nil, domain.ErrRegionDisabled
+	}
+
+	s.logger.Debug("Region resolved successfully",
+		zap.String("name", region.Name),
+		zap.String("uuid", region.UUID.String()))
+
+	return region, nil
+}

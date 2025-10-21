@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"log"
 	"net/http"
@@ -12,9 +11,6 @@ import (
 	"time"
 
 	"github.com/go-playground/validator/v10"
-	"github.com/golang-migrate/migrate/v4"
-	"github.com/golang-migrate/migrate/v4/database/pgx/v5"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/infradohq/infracore/internal/config"
 	"github.com/infradohq/infracore/internal/handler"
 	"github.com/infradohq/infracore/internal/repository"
@@ -56,26 +52,38 @@ func main() {
 		logger.Fatal("Failed to connect to DB", zap.Error(err))
 	}
 
-	// Run migrations
-	err = runMigrations(cfg.DB.DSN, logger)
-	if err != nil {
-		logger.Fatal("Failed to run migrations", zap.Error(err))
+	if err := repository.AutoMigrate(ctx, db, logger); err != nil {
+		logger.Fatal("Failed to auto-migrate schema", zap.Error(err))
 	}
 
+	// Initialize repositories
 	userRepo := repository.NewUserRepository(db, logger)
 	workspaceRepo := repository.NewWorkspaceRepository(db, logger)
 	regionRepo := repository.NewRegionRepository(db, logger)
+	seedClusterRepo := repository.NewSeedClusterRepository(db, logger)
+	clusterRepo := repository.NewClusterRepository(db, logger)
+	planRepo := repository.NewPlanRepository(db, logger)
+	clusterVersionRepo := repository.NewClusterVersionRepository(db, logger)
+
+	// Initialize services
 	validator := validator.New()
 	authService := service.NewAuthService(userRepo, workspaceRepo, cfg.JWT.Secret, cfg.JWT.Expiry, cfg.JWT.RefreshExpiry, validator, logger)
 	workspaceService := service.NewWorkspaceService(workspaceRepo, userRepo, logger)
 	regionService := service.NewRegionService(regionRepo, logger)
-	authHandler := handler.NewAuthHandler(authService, logger)
 	userService := service.NewUserService(userRepo, logger)
+
+	// Initialize placement system components
+	placementScorer := service.NewPlacementScorer(logger)
+	clusterService := service.NewClusterService(clusterRepo, seedClusterRepo, planRepo, clusterVersionRepo, placementScorer, logger)
+
+	// Initialize handlers
+	authHandler := handler.NewAuthHandler(authService, logger)
 	userHandler := handler.NewUserHandler(userService, logger)
 	workspaceHandler := handler.NewWorkspaceHandler(workspaceService, logger)
 	regionHandler := handler.NewRegionHandler(regionService, logger)
+	clusterHandler := handler.NewClusterHandler(clusterRepo, clusterService, planRepo, userRepo, logger)
 
-	srv := server.NewServer(logger, authHandler, userHandler, workspaceHandler, regionHandler, cfg)
+	srv := server.NewServer(logger, authHandler, userHandler, workspaceHandler, regionHandler, clusterHandler, regionService, cfg)
 
 	// Start server in background
 	go func() {
@@ -104,43 +112,11 @@ func main() {
 	}
 
 	// Close DB
-	db.Close()
-	logger.Info("DB closed")
+	if err := db.Close(); err != nil {
+		logger.Error("Failed to close DB", zap.Error(err))
+	} else {
+		logger.Info("DB closed")
+	}
 
 	logger.Info("Shutdown complete")
-}
-
-func runMigrations(dsn string, logger *zap.Logger) error {
-	db, err := sql.Open("pgx", dsn)
-	if err != nil {
-		return err
-	}
-
-	defer func() {
-		err := db.Close()
-		if err != nil {
-			logger.Error("Failed to close DB", zap.Error(err))
-		}
-	}()
-
-	logger.Debug("Starting database migrations", zap.String("dsn", dsn))
-
-	driver, err := pgx.WithInstance(db, &pgx.Config{})
-	if err != nil {
-		return err
-	}
-
-	m, err := migrate.NewWithDatabaseInstance("file://migrations", "postgres", driver)
-	if err != nil {
-		return err
-	}
-
-	err = m.Up()
-	if err != nil && !errors.Is(err, migrate.ErrNoChange) {
-		return err
-	}
-
-	logger.Info("Database migrations completed successfully")
-
-	return nil
 }

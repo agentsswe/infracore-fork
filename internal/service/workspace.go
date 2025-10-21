@@ -64,8 +64,8 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, userUUID uuid.UU
 func (s *WorkspaceService) ListUserWorkspaces(ctx context.Context, userUUID uuid.UUID) ([]*domain.Workspace, error) {
 	s.logger.Debug("Listing workspaces for user", zap.String("user_uuid", userUUID.String()))
 
-	// Get user to retrieve workspace UUIDs
-	user, err := s.userRepo.FindByUUID(ctx, userUUID)
+	// Ensure user exists before listing memberships
+	_, err := s.userRepo.FindByUUID(ctx, userUUID)
 	if err != nil {
 		s.logger.Error("Failed to find user",
 			zap.String("user_uuid", userUUID.String()),
@@ -74,25 +74,19 @@ func (s *WorkspaceService) ListUserWorkspaces(ctx context.Context, userUUID uuid
 		return nil, err
 	}
 
-	if len(user.WorkspaceUUIDs) == 0 {
+	workspaces, err := s.workspaceRepo.ListByUserUUID(ctx, userUUID)
+	if err != nil {
+		s.logger.Error("Failed to list user workspaces",
+			zap.String("user_uuid", userUUID.String()),
+			zap.Error(err))
+
+		return nil, err
+	}
+
+	if len(workspaces) == 0 {
 		s.logger.Info("User has no workspaces", zap.String("user_uuid", userUUID.String()))
 
 		return []*domain.Workspace{}, nil
-	}
-
-	// Fetch all workspaces for the user
-	workspaces := make([]*domain.Workspace, 0, len(user.WorkspaceUUIDs))
-	for _, wsUUID := range user.WorkspaceUUIDs {
-		workspace, err := s.workspaceRepo.FindByUUID(ctx, wsUUID)
-		if err != nil {
-			s.logger.Warn("Failed to find workspace, skipping",
-				zap.String("workspace_uuid", wsUUID.String()),
-				zap.Error(err))
-
-			continue
-		}
-
-		workspaces = append(workspaces, workspace)
 	}
 
 	s.logger.Info("Workspaces listed successfully",

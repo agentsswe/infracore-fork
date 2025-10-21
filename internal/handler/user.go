@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/service"
 	"go.uber.org/zap"
 )
@@ -26,33 +25,17 @@ func (h *UserHandler) GetSelf(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
 
-	userUUID, exists := c.Get("user_uuid")
-	if !exists {
-		logger.Warn("User UUID not found in context")
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
-
-		return
-	}
-
-	userUUIDStr, ok := userUUID.(string)
-	if !ok {
-		logger.Warn("User UUID is not a string")
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
-
-		return
-	}
-
-	userUUIDParsed, err := uuid.Parse(userUUIDStr)
+	userUUID, err := getUserUUIDFromContext(c)
 	if err != nil {
-		logger.Warn("Invalid user UUID format")
+		logger.Warn("User UUID not available in context", zap.Error(err))
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
 
 		return
 	}
 
-	logger.Debug("Processing get self request", zap.String("user_uuid", userUUIDStr))
+	logger.Debug("Processing get self request", zap.String("user_uuid", userUUID.String()))
 
-	user, err := h.userService.GetByUUID(c.Request.Context(), userUUIDParsed)
+	user, err := h.userService.GetByUUID(c.Request.Context(), userUUID)
 	if err != nil {
 		logger.Error("Get user failed", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch user"})
@@ -60,7 +43,7 @@ func (h *UserHandler) GetSelf(c *gin.Context) {
 		return
 	}
 
-	logger.Info("Get user successful", zap.String("user_uuid", userUUIDStr))
+	logger.Info("Get user successful", zap.String("user_uuid", userUUID.String()))
 	c.JSON(http.StatusOK, gin.H{
 		"first_name":    user.FirstName,
 		"last_name":     user.LastName,

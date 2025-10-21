@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/service"
 	"go.uber.org/zap"
 )
@@ -28,18 +27,19 @@ type createWorkspaceRequest struct {
 
 func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 	requestID := c.GetString("request_id")
-	userUUIDStr := c.GetString("user_uuid")
-	logger := h.logger.With(
-		zap.String("request_id", requestID),
-		zap.String("user_uuid", userUUIDStr))
-
-	userUUID, err := uuid.Parse(userUUIDStr)
+	userUUID, err := getUserUUIDFromContext(c)
 	if err != nil {
-		logger.Warn("Invalid user UUID format", zap.Error(err))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user UUID format"})
+		h.logger.Error("Failed to load user UUID from context",
+			zap.String("request_id", requestID),
+			zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 
 		return
 	}
+
+	logger := h.logger.With(
+		zap.String("request_id", requestID),
+		zap.String("user_uuid", userUUID.String()))
 
 	var req createWorkspaceRequest
 
@@ -84,18 +84,19 @@ func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 
 func (h *WorkspaceHandler) ListWorkspaces(c *gin.Context) {
 	requestID := c.GetString("request_id")
-	userUUIDStr := c.GetString("user_uuid")
-	logger := h.logger.With(
-		zap.String("request_id", requestID),
-		zap.String("user_uuid", userUUIDStr))
-
-	userUUID, err := uuid.Parse(userUUIDStr)
+	userUUID, err := getUserUUIDFromContext(c)
 	if err != nil {
-		logger.Warn("Invalid user UUID format", zap.Error(err))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid user UUID format"})
+		h.logger.Error("Failed to load user UUID from context",
+			zap.String("request_id", requestID),
+			zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 
 		return
 	}
+
+	logger := h.logger.With(
+		zap.String("request_id", requestID),
+		zap.String("user_uuid", userUUID.String()))
 
 	logger.Debug("Processing list workspaces request")
 
