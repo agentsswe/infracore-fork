@@ -12,6 +12,7 @@ linters:
     - dupl
     - ireturn
     - godox
+    - cyclop
     - mnd  # TODO: Enable mnd
     - wrapcheck  # TODO: Enable wrapcheck
   settings:

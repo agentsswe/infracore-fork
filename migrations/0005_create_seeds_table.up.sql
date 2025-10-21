@@ -15,4 +15,3 @@ CREATE TABLE IF NOT EXISTS seeds (
 
 CREATE INDEX idx_seeds_region_uuid ON seeds(region_uuid);
 CREATE INDEX idx_seeds_slug ON seeds(slug);
-CREATE INDEX idx_seeds_created_at ON seeds(created_at DESC);

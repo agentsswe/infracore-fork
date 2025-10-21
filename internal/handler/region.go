@@ -27,21 +27,26 @@ func (h *RegionHandler) ListRegions(c *gin.Context) {
 
 	// Parse query parameters
 	limit := 100 // default limit
+
 	if limitStr := c.Query("limit"); limitStr != "" {
-		if parsed, err := strconv.Atoi(limitStr); err == nil && parsed > 0 && parsed <= 1000 {
+		parsed, err := strconv.Atoi(limitStr)
+		if err == nil && parsed > 0 && parsed <= 1000 {
 			limit = parsed
 		}
 	}
 
 	offset := 0 // default offset
+
 	if offsetStr := c.Query("offset"); offsetStr != "" {
-		if parsed, err := strconv.Atoi(offsetStr); err == nil && parsed >= 0 {
+		parsed, err := strconv.Atoi(offsetStr)
+		if err == nil && parsed >= 0 {
 			offset = parsed
 		}
 	}
 
 	// Parse enabled filter (optional tribool)
 	var enabled *bool
+
 	if enabledStr := c.Query("enabled"); enabledStr != "" {
 		switch enabledStr {
 		case "true":
