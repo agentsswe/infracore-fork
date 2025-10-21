@@ -6,6 +6,7 @@ import "errors"
 var (
 	ErrUserNotFound         = errors.New("user not found")
 	ErrWorkspaceNotFound    = errors.New("workspace not found")
+	ErrRegionNotFound       = errors.New("region not found")
 	ErrRefreshTokenNotFound = errors.New("refresh token not found")
 	ErrRefreshTokenExpired  = errors.New("refresh token expired")
 )
