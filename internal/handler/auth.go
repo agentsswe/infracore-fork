@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/service"
 	"go.uber.org/zap"
 )
@@ -119,46 +118,4 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 	}
 	logger.Info("Refresh token successful")
 	c.JSON(http.StatusOK, gin.H{"access_token": accessToken})
-}
-
-func (h *AuthHandler) GetProfile(c *gin.Context) {
-	requestID := c.GetString("request_id")
-	logger := h.logger.With(zap.String("request_id", requestID))
-
-	// Extract user_uuid from JWT middleware context
-	userUUID, exists := c.Get("user_uuid")
-	if !exists {
-		logger.Warn("User UUID not found in context")
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
-		return
-	}
-
-	userUUIDStr, ok := userUUID.(string)
-	if !ok {
-		logger.Warn("User UUID is not a string")
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
-		return
-	}
-
-	userUUIDParsed, err := uuid.Parse(userUUIDStr)
-	if err != nil {
-		logger.Warn("Invalid user UUID format")
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
-		return
-	}
-
-	logger.Debug("Processing get profile request", zap.String("user_uuid", userUUIDStr))
-	user, err := h.authService.GetProfile(c.Request.Context(), userUUIDParsed)
-	if err != nil {
-		logger.Error("Get profile failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch profile"})
-		return
-	}
-
-	logger.Info("Get profile successful", zap.String("user_uuid", userUUIDStr))
-	c.JSON(http.StatusOK, gin.H{
-		"first_name":    user.FirstName,
-		"last_name":     user.LastName,
-		"email_address": user.Email,
-	})
 }

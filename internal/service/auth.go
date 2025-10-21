@@ -192,19 +192,3 @@ func (s *AuthService) generateRefreshToken(ctx context.Context, userUUID uuid.UU
 	}
 	return token, nil
 }
-
-func (s *AuthService) GetProfile(ctx context.Context, userUUID uuid.UUID) (*domain.User, error) {
-	s.logger.Debug("Fetching user profile", zap.String("user_uuid", userUUID.String()))
-	user, err := s.userRepo.FindByUUID(ctx, userUUID)
-	if err != nil {
-		s.logger.Error("Failed to fetch user profile",
-			zap.String("user_uuid", userUUID.String()),
-			zap.Error(err))
-		return nil, err
-	}
-
-	s.logger.Info("User profile fetched successfully",
-		zap.String("user_uuid", userUUID.String()),
-		zap.String("email", user.Email))
-	return user, nil
-}
