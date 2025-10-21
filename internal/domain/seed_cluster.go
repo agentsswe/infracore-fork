@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
-type Seed struct {
+type SeedCluster struct {
 	UUID             uuid.UUID `db:"uuid"`
 	Slug             string    `db:"slug"              validate:"required,max=255"`
 	RegionUUID       uuid.UUID `db:"region_uuid"       validate:"required"`
@@ -22,11 +22,11 @@ type Seed struct {
 	UpdatedAt        time.Time `db:"updated_at"`
 }
 
-type SeedRepository interface {
-	Create(ctx context.Context, seed *Seed) error
+type SeedClusterRepository interface {
+	Create(ctx context.Context, seedCluster *SeedCluster) error
 	Delete(ctx context.Context, uuid uuid.UUID) error
-	FindByUUID(ctx context.Context, uuid uuid.UUID) (*Seed, error)
-	FindBySlug(ctx context.Context, slug string) (*Seed, error)
-	List(ctx context.Context, limit, offset int, regionUUID *uuid.UUID) ([]*Seed, error)
-	Update(ctx context.Context, seed *Seed) error
+	FindByUUID(ctx context.Context, uuid uuid.UUID) (*SeedCluster, error)
+	FindBySlug(ctx context.Context, slug string) (*SeedCluster, error)
+	List(ctx context.Context, limit, offset int, regionUUID *uuid.UUID) ([]*SeedCluster, error)
+	Update(ctx context.Context, seedCluster *SeedCluster) error
 }

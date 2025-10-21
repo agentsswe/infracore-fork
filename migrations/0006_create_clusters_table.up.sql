@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS clusters (
     uuid UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(255) NOT NULL,
-    seed_cluster_uuid UUID NOT NULL REFERENCES seeds(uuid) ON DELETE RESTRICT,
+    seed_cluster_uuid UUID NOT NULL REFERENCES seed_clusters(uuid) ON DELETE RESTRICT,
     workspace_uuid UUID NOT NULL REFERENCES workspaces(uuid) ON DELETE CASCADE,
     version VARCHAR(50) NOT NULL,
     node_cidr CIDR NOT NULL,

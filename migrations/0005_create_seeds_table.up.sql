@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS seeds (
+CREATE TABLE IF NOT EXISTS seed_clusters (
     uuid UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     slug VARCHAR(255) NOT NULL UNIQUE,
     region_uuid UUID NOT NULL REFERENCES regions(uuid) ON DELETE CASCADE,
@@ -13,5 +13,5 @@ CREATE TABLE IF NOT EXISTS seeds (
     updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_seeds_region_uuid ON seeds(region_uuid);
-CREATE INDEX idx_seeds_slug ON seeds(slug);
+CREATE INDEX idx_seed_clusters_region_uuid ON seed_clusters(region_uuid);
+CREATE INDEX idx_seed_clusters_slug ON seed_clusters(slug);
