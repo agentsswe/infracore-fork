@@ -29,15 +29,18 @@ func (r *regionRepo) Create(ctx context.Context, region *domain.Region) error {
 	region.CreatedAt = now
 	region.UpdatedAt = now
 
-	query := `INSERT INTO regions (name, enabled, created_at, updated_at)
-              VALUES ($1, $2, $3, $4) RETURNING uuid`
+	query := `INSERT INTO regions (slug, name, location, region_area, enabled, created_at, updated_at)
+              VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING uuid`
 
 	r.logger.Debug("Executing create region query",
+		zap.String("slug", region.Slug),
 		zap.String("name", region.Name),
+		zap.String("location", region.Location),
+		zap.String("region_area", region.RegionArea),
 		zap.Bool("enabled", region.Enabled))
 
 	err := r.db.QueryRow(ctx, query,
-		region.Name, region.Enabled, region.CreatedAt, region.UpdatedAt).Scan(&region.UUID)
+		region.Slug, region.Name, region.Location, region.RegionArea, region.Enabled, region.CreatedAt, region.UpdatedAt).Scan(&region.UUID)
 	if err != nil {
 		r.logger.Error("Failed to create region",
 			zap.String("name", region.Name),
@@ -47,6 +50,7 @@ func (r *regionRepo) Create(ctx context.Context, region *domain.Region) error {
 	}
 
 	r.logger.Info("Region created successfully",
+		zap.String("slug", region.Slug),
 		zap.String("name", region.Name),
 		zap.String("region_uuid", region.UUID.String()))
 
@@ -80,13 +84,13 @@ func (r *regionRepo) FindByUUID(ctx context.Context, uuid uuid.UUID) (*domain.Re
 	defer cancel()
 
 	region := &domain.Region{}
-	query := `SELECT uuid, name, enabled, created_at, updated_at 
+	query := `SELECT uuid, slug, name, location, region_area, enabled, created_at, updated_at 
               FROM regions WHERE uuid = $1 LIMIT 1`
 
 	r.logger.Debug("Executing find region by UUID query", zap.String("uuid", uuid.String()))
 
 	err := r.db.QueryRow(ctx, query, uuid).Scan(
-		&region.UUID, &region.Name, &region.Enabled,
+		&region.UUID, &region.Slug, &region.Name, &region.Location, &region.RegionArea, &region.Enabled,
 		&region.CreatedAt, &region.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		r.logger.Warn("Region not found", zap.String("uuid", uuid.String()))
@@ -102,6 +106,7 @@ func (r *regionRepo) FindByUUID(ctx context.Context, uuid uuid.UUID) (*domain.Re
 
 	r.logger.Info("Region found",
 		zap.String("uuid", uuid.String()),
+		zap.String("slug", region.Slug),
 		zap.String("name", region.Name))
 
 	return region, nil
@@ -114,16 +119,19 @@ func (r *regionRepo) Update(ctx context.Context, region *domain.Region) error {
 	region.UpdatedAt = time.Now()
 
 	query := `UPDATE regions 
-              SET name = $1, enabled = $2, updated_at = $3
-              WHERE uuid = $4`
+              SET slug = $1, name = $2, location = $3, region_area = $4, enabled = $5, updated_at = $6
+              WHERE uuid = $7`
 
 	r.logger.Debug("Executing update region query",
 		zap.String("uuid", region.UUID.String()),
+		zap.String("slug", region.Slug),
 		zap.String("name", region.Name),
+		zap.String("location", region.Location),
+		zap.String("region_area", region.RegionArea),
 		zap.Bool("enabled", region.Enabled))
 
 	_, err := r.db.Exec(ctx, query,
-		region.Name, region.Enabled,
+		region.Slug, region.Name, region.Location, region.RegionArea, region.Enabled,
 		region.UpdatedAt, region.UUID)
 	if err != nil {
 		r.logger.Error("Failed to update region",
@@ -136,6 +144,7 @@ func (r *regionRepo) Update(ctx context.Context, region *domain.Region) error {
 
 	r.logger.Info("Region updated successfully",
 		zap.String("uuid", region.UUID.String()),
+		zap.String("slug", region.Slug),
 		zap.String("name", region.Name),
 		zap.Bool("enabled", region.Enabled))
 
@@ -152,14 +161,14 @@ func (r *regionRepo) List(ctx context.Context, limit, offset int, enabled *bool)
 	)
 
 	if enabled != nil {
-		query = `SELECT uuid, name, enabled, created_at, updated_at 
+		query = `SELECT uuid, slug, name, location, region_area, enabled, created_at, updated_at 
                  FROM regions 
                  WHERE enabled = $1
                  ORDER BY created_at DESC
                  LIMIT $2 OFFSET $3`
 		args = []any{*enabled, limit, offset}
 	} else {
-		query = `SELECT uuid, name, enabled, created_at, updated_at 
+		query = `SELECT uuid, slug, name, location, region_area, enabled, created_at, updated_at 
                  FROM regions 
                  ORDER BY created_at DESC
                  LIMIT $1 OFFSET $2`
@@ -187,7 +196,7 @@ func (r *regionRepo) List(ctx context.Context, limit, offset int, enabled *bool)
 		region := &domain.Region{}
 
 		err := rows.Scan(
-			&region.UUID, &region.Name, &region.Enabled,
+			&region.UUID, &region.Slug, &region.Name, &region.Location, &region.RegionArea, &region.Enabled,
 			&region.CreatedAt, &region.UpdatedAt)
 		if err != nil {
 			r.logger.Error("Failed to scan region row", zap.Error(err))

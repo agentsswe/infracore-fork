@@ -78,11 +78,14 @@ func (h *RegionHandler) ListRegions(c *gin.Context) {
 	response := make([]gin.H, 0, len(regions))
 	for _, region := range regions {
 		response = append(response, gin.H{
-			"uuid":       region.UUID,
-			"name":       region.Name,
-			"enabled":    region.Enabled,
-			"created_at": region.CreatedAt,
-			"updated_at": region.UpdatedAt,
+			"uuid":        region.UUID,
+			"slug":        region.Slug,
+			"name":        region.Name,
+			"location":    region.Location,
+			"region_area": region.RegionArea,
+			"enabled":     region.Enabled,
+			"created_at":  region.CreatedAt,
+			"updated_at":  region.UpdatedAt,
 		})
 	}
 
