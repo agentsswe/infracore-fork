@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -47,12 +48,12 @@ func RegionEnforcer(regionService *service.RegionService, logger *zap.Logger) gi
 
 		region, err := regionService.ResolveByName(c.Request.Context(), regionName)
 		if err != nil {
-			switch err {
-			case domain.ErrRegionNotFound:
+			switch {
+			case errors.Is(err, domain.ErrRegionNotFound):
 				logger.Warn("Region enforcement failed: region not found",
 					zap.String("region", regionName))
 				c.JSON(http.StatusNotFound, gin.H{"error": "region not found"})
-			case domain.ErrRegionDisabled:
+			case errors.Is(err, domain.ErrRegionDisabled):
 				logger.Warn("Region enforcement failed: region disabled",
 					zap.String("region", regionName))
 				c.JSON(http.StatusForbidden, gin.H{"error": "region disabled"})
@@ -64,6 +65,7 @@ func RegionEnforcer(regionService *service.RegionService, logger *zap.Logger) gi
 			}
 
 			c.Abort()
+
 			return
 		}
 

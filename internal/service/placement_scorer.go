@@ -8,14 +8,14 @@ import (
 	"go.uber.org/zap"
 )
 
-// PlacementScore represents a scored seed cluster for placement
+// PlacementScore represents a scored seed cluster for placement.
 type PlacementScore struct {
 	SeedCluster *domain.SeedCluster
 	Score       float64
 	Reason      string
 }
 
-// PlacementScorer implements the scoring algorithm for seed selection
+// PlacementScorer implements the scoring algorithm for seed selection.
 type PlacementScorer struct {
 	logger *zap.Logger
 }
@@ -26,8 +26,8 @@ func NewPlacementScorer(logger *zap.Logger) *PlacementScorer {
 	}
 }
 
-// ScoreSeeds scores all available seeds for a cluster placement request
-// Returns a sorted list of placement scores (highest score first)
+// ScoreSeeds scores all available seeds for a cluster placement request.
+// Returns a sorted list of placement scores (highest score first).
 func (s *PlacementScorer) ScoreSeeds(
 	cluster *domain.Cluster,
 	seeds []*domain.SeedCluster,
@@ -49,7 +49,26 @@ func (s *PlacementScorer) ScoreSeeds(
 	return scores
 }
 
-// scoreSeed calculates the placement score for a single seed
+// SelectBestSeed returns the best seed for placement.
+func (s *PlacementScorer) SelectBestSeed(scores []PlacementScore) (*PlacementScore, error) {
+	if len(scores) == 0 {
+		return nil, domain.ErrNoActiveSeeds
+	}
+
+	best := &scores[0]
+	if best.Score <= 0 {
+		return nil, domain.ErrNoActiveSeeds
+	}
+
+	s.logger.Info("Selected best seed for placement",
+		zap.String("seed_uuid", best.SeedCluster.UUID.String()),
+		zap.String("seed_slug", best.SeedCluster.Slug),
+		zap.Float64("score", best.Score))
+
+	return best, nil
+}
+
+// scoreSeed calculates the placement score for a single seed.
 func (s *PlacementScorer) scoreSeed(seed *domain.SeedCluster, cpuReq, ramReq uint64) PlacementScore {
 	score := PlacementScore{
 		SeedCluster: seed,
@@ -61,6 +80,7 @@ func (s *PlacementScorer) scoreSeed(seed *domain.SeedCluster, cpuReq, ramReq uin
 	// Note: Health check removed - CAPI will manage seed health
 	if !seed.CanFit(cpuReq, ramReq) {
 		score.Reason = "insufficient capacity"
+
 		return score
 	}
 
@@ -81,8 +101,8 @@ func (s *PlacementScorer) scoreSeed(seed *domain.SeedCluster, cpuReq, ramReq uin
 	return score
 }
 
-// calculateResourceScore scores based on available resources
-// Higher score for more available resources
+// calculateResourceScore scores based on available resources.
+// Higher score for more available resources.
 func (s *PlacementScorer) calculateResourceScore(seed *domain.SeedCluster, cpuReq, ramReq uint64) float64 {
 	availCPU, availRAM := seed.AvailableResources()
 
@@ -98,23 +118,4 @@ func (s *PlacementScorer) calculateResourceScore(seed *domain.SeedCluster, cpuRe
 	avgAvail := (cpuAvailPct + ramAvailPct) / 2.0
 
 	return math.Max(0, avgAvail)
-}
-
-// SelectBestSeed returns the best seed for placement
-func (s *PlacementScorer) SelectBestSeed(scores []PlacementScore) (*PlacementScore, error) {
-	if len(scores) == 0 {
-		return nil, domain.ErrNoActiveSeeds
-	}
-
-	best := &scores[0]
-	if best.Score <= 0 {
-		return nil, domain.ErrNoActiveSeeds
-	}
-
-	s.logger.Info("Selected best seed for placement",
-		zap.String("seed_uuid", best.SeedCluster.UUID.String()),
-		zap.String("seed_slug", best.SeedCluster.Slug),
-		zap.Float64("score", best.Score))
-
-	return best, nil
 }

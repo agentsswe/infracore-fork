@@ -26,14 +26,17 @@ func AutoMigrate(ctx context.Context, db *bun.DB, logger *zap.Logger) error {
 	}
 
 	for _, table := range tables {
-		if _, err := db.NewCreateTable().
+		query := db.NewCreateTable().
 			Model(table).
 			IfNotExists().
-			WithForeignKeys().
-			Exec(ctx); err != nil {
+			WithForeignKeys()
+
+		_, err := query.Exec(ctx)
+		if err != nil {
 			logger.Error("Failed to auto-migrate table",
 				zap.String("table", fmt.Sprintf("%T", table)),
 				zap.Error(err))
+
 			return err
 		}
 	}
@@ -69,10 +72,12 @@ func AutoMigrate(ctx context.Context, db *bun.DB, logger *zap.Logger) error {
 			query.Unique()
 		}
 
-		if _, err := query.Exec(ctx); err != nil {
+		_, err := query.Exec(ctx)
+		if err != nil {
 			logger.Error("Failed to create index",
 				zap.String("index", idx.name),
 				zap.Error(err))
+
 			return err
 		}
 	}

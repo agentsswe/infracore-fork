@@ -37,12 +37,16 @@ func (r *clusterVersionRepo) FindByUUID(ctx context.Context, id uuid.UUID) (*dom
 		Where("uuid = ?", id).
 		Limit(1).
 		Scan(ctx)
+
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("Cluster version not found", zap.String("uuid", id.String()))
+
 		return nil, domain.ErrClusterVersionNotFound
 	}
+
 	if err != nil {
 		r.logger.Error("Failed to find cluster version by UUID", zap.String("uuid", id.String()), zap.Error(err))
+
 		return nil, err
 	}
 
@@ -62,12 +66,16 @@ func (r *clusterVersionRepo) FindByName(ctx context.Context, name string) (*doma
 		Where("name = ?", name).
 		Limit(1).
 		Scan(ctx)
+
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("Cluster version not found", zap.String("name", name))
+
 		return nil, domain.ErrClusterVersionNotFound
 	}
+
 	if err != nil {
 		r.logger.Error("Failed to find cluster version by name", zap.String("name", name), zap.Error(err))
+
 		return nil, err
 	}
 
@@ -81,6 +89,7 @@ func (r *clusterVersionRepo) List(ctx context.Context, onlyAvailable bool) ([]*d
 	r.logger.Debug("Listing cluster versions", zap.Bool("only_available", onlyAvailable))
 
 	var versions []*domain.ClusterVersion
+
 	query := r.db.NewSelect().
 		Model(&versions).
 		OrderExpr("created_at DESC")
@@ -89,8 +98,10 @@ func (r *clusterVersionRepo) List(ctx context.Context, onlyAvailable bool) ([]*d
 		query.Where("available = ?", true)
 	}
 
-	if err := query.Scan(ctx); err != nil {
+	err := query.Scan(ctx)
+	if err != nil {
 		r.logger.Error("Failed to list cluster versions", zap.Error(err))
+
 		return nil, err
 	}
 

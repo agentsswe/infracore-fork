@@ -38,10 +38,10 @@ func NewClusterHandler(
 }
 
 type createClusterRequest struct {
-	Name        string    `json:"name" binding:"required"`
-	VersionUUID uuid.UUID `json:"version_uuid" binding:"required"`
-	NodeCIDR    string    `json:"node_cidr" binding:"required"`
-	PlanUUID    uuid.UUID `json:"plan_uuid" binding:"required"`
+	Name        string    `binding:"required" json:"name"`
+	VersionUUID uuid.UUID `binding:"required" json:"version_uuid"`
+	NodeCIDR    string    `binding:"required" json:"node_cidr"`
+	PlanUUID    uuid.UUID `binding:"required" json:"plan_uuid"`
 }
 
 var (
@@ -63,24 +63,33 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 	if err != nil {
 		logger.Error("Failed to load region from context", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
 		return
 	}
+
 	logger = logger.With(zap.String("region_uuid", region.UUID.String()))
 
 	// Workspace UUID comes from URL param
 	workspaceUUID, err := getUUIDParam(c, "workspace_uuid")
 	if err != nil {
 		var paramErr *ParamError
-		if errors.As(err, &paramErr) && errors.Is(paramErr.Err, errParamMissing) {
-			logger.Warn("Missing workspace UUID in path")
-			c.JSON(http.StatusBadRequest, gin.H{"error": "workspace_uuid required in path"})
-		} else if errors.As(err, &paramErr) && errors.Is(paramErr.Err, errParamInvalid) {
-			logger.Warn("Invalid workspace UUID", zap.String("uuid", paramErr.Value))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+		if errors.As(err, &paramErr) {
+			switch {
+			case errors.Is(paramErr.Err, errParamMissing):
+				logger.Warn("Missing workspace UUID in path")
+				c.JSON(http.StatusBadRequest, gin.H{"error": "workspace_uuid required in path"})
+			case errors.Is(paramErr.Err, errParamInvalid):
+				logger.Warn("Invalid workspace UUID", zap.String("uuid", paramErr.Value))
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+			default:
+				logger.Error("Failed to resolve workspace UUID", zap.Error(err))
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+			}
 		} else {
 			logger.Error("Failed to resolve workspace UUID", zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
 		}
+
 		return
 	}
 
@@ -89,17 +98,22 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 	if err != nil {
 		logger.Error("Failed to load user UUID from context", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
 		return
 	}
 
-	if err := h.userRepo.EnsureWorkspaceMembership(c.Request.Context(), userUUID, workspaceUUID); err != nil {
-		if errors.Is(err, domain.ErrForbidden) {
+	membershipErr := h.userRepo.EnsureWorkspaceMembership(c.Request.Context(), userUUID, workspaceUUID)
+	if membershipErr != nil {
+		if errors.Is(membershipErr, domain.ErrForbidden) {
 			logger.Warn("User does not belong to workspace", zap.String("user_uuid", userUUID.String()), zap.String("workspace_uuid", workspaceUUID.String()))
 			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+
 			return
 		}
-		logger.Error("Failed to check user workspace membership", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		logger.Error("Failed to check user workspace membership", zap.Error(membershipErr))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+
 		return
 	}
 
@@ -113,6 +127,7 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 	if err != nil {
 		logger.Error("List clusters by workspace failed", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
 		return
 	}
 
@@ -135,16 +150,23 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 	workspaceUUID, err := getUUIDParam(c, "workspace_uuid")
 	if err != nil {
 		var paramErr *ParamError
-		if errors.As(err, &paramErr) && errors.Is(paramErr.Err, errParamMissing) {
-			logger.Warn("Missing workspace UUID in path")
-			c.JSON(http.StatusBadRequest, gin.H{"error": "workspace_uuid required in path"})
-		} else if errors.As(err, &paramErr) && errors.Is(paramErr.Err, errParamInvalid) {
-			logger.Warn("Invalid workspace UUID", zap.String("uuid", paramErr.Value))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+		if errors.As(err, &paramErr) {
+			switch {
+			case errors.Is(paramErr.Err, errParamMissing):
+				logger.Warn("Missing workspace UUID in path")
+				c.JSON(http.StatusBadRequest, gin.H{"error": "workspace_uuid required in path"})
+			case errors.Is(paramErr.Err, errParamInvalid):
+				logger.Warn("Invalid workspace UUID", zap.String("uuid", paramErr.Value))
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+			default:
+				logger.Error("Failed to resolve workspace UUID", zap.Error(err))
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+			}
 		} else {
 			logger.Error("Failed to resolve workspace UUID", zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
 		}
+
 		return
 	}
 
@@ -152,19 +174,24 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 	if err != nil {
 		logger.Error("Failed to load user UUID from context", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
 		return
 	}
 
-	if err := h.userRepo.EnsureWorkspaceMembership(c.Request.Context(), userUUID, workspaceUUID); err != nil {
-		if errors.Is(err, domain.ErrForbidden) {
+	membershipErr := h.userRepo.EnsureWorkspaceMembership(c.Request.Context(), userUUID, workspaceUUID)
+	if membershipErr != nil {
+		if errors.Is(membershipErr, domain.ErrForbidden) {
 			logger.Warn("User does not belong to workspace",
 				zap.String("user_uuid", userUUID.String()),
 				zap.String("workspace_uuid", workspaceUUID.String()))
 			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+
 			return
 		}
-		logger.Error("Failed to check user workspace membership", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		logger.Error("Failed to check user workspace membership", zap.Error(membershipErr))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+
 		return
 	}
 
@@ -193,6 +220,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 			logger.Error("Unexpected error decoding create cluster payload", zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
 		}
+
 		return
 	}
 
@@ -200,6 +228,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 	if err != nil {
 		logger.Error("Failed to load region from context", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
 		return
 	}
 
@@ -213,6 +242,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 				zap.String("cluster_name", cluster.Name),
 				zap.String("version_uuid", cluster.ClusterVersionUUID.String()))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid version uuid"})
+
 			return
 		}
 
@@ -222,6 +252,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 				zap.String("cluster_name", cluster.Name),
 				zap.String("version_uuid", cluster.ClusterVersionUUID.String()))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "version unavailable"})
+
 			return
 		}
 
@@ -231,6 +262,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 				zap.String("cluster_name", cluster.Name),
 				zap.String("plan_uuid", cluster.PlanUUID.String()))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid plan uuid"})
+
 			return
 		}
 
@@ -241,6 +273,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 				zap.String("plan_uuid", cluster.PlanUUID.String()),
 				zap.Error(err))
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
+
 			return
 		}
 
@@ -250,6 +283,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 			zap.String("plan_uuid", cluster.PlanUUID.String()),
 			zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
 		return
 	}
 
@@ -270,23 +304,32 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 	if err != nil {
 		logger.Error("Failed to load region from context", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
 		return
 	}
+
 	logger = logger.With(zap.String("region_uuid", region.UUID.String()))
 
 	clusterUUID, err := getUUIDParam(c, "uuid")
 	if err != nil {
 		var paramErr *ParamError
-		if errors.As(err, &paramErr) && errors.Is(paramErr.Err, errParamMissing) {
-			logger.Warn("Missing cluster UUID in path")
-			c.JSON(http.StatusBadRequest, gin.H{"error": "uuid required in path"})
-		} else if errors.As(err, &paramErr) && errors.Is(paramErr.Err, errParamInvalid) {
-			logger.Warn("Invalid cluster UUID", zap.String("uuid", paramErr.Value))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid uuid"})
+		if errors.As(err, &paramErr) {
+			switch {
+			case errors.Is(paramErr.Err, errParamMissing):
+				logger.Warn("Missing cluster UUID in path")
+				c.JSON(http.StatusBadRequest, gin.H{"error": "uuid required in path"})
+			case errors.Is(paramErr.Err, errParamInvalid):
+				logger.Warn("Invalid cluster UUID", zap.String("uuid", paramErr.Value))
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid uuid"})
+			default:
+				logger.Error("Failed to resolve cluster UUID", zap.Error(err))
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid uuid"})
+			}
 		} else {
 			logger.Error("Failed to resolve cluster UUID", zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid uuid"})
 		}
+
 		return
 	}
 
@@ -297,6 +340,7 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 	if err != nil {
 		logger.Error("Failed to load user UUID from context", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
 		return
 	}
 
@@ -305,33 +349,43 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 		if errors.Is(err, domain.ErrClusterNotFound) {
 			logger.Warn("Cluster not found while resolving workspace", zap.String("uuid", clusterUUID.String()))
 			c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+
 			return
 		}
+
 		logger.Error("Failed to resolve cluster workspace", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
 		return
 	}
 
-	if err := h.userRepo.EnsureWorkspaceMembership(c.Request.Context(), userUUID, workspaceUUID); err != nil {
-		if errors.Is(err, domain.ErrForbidden) {
+	membershipErr := h.userRepo.EnsureWorkspaceMembership(c.Request.Context(), userUUID, workspaceUUID)
+	if membershipErr != nil {
+		if errors.Is(membershipErr, domain.ErrForbidden) {
 			logger.Warn("User does not have access to cluster", zap.String("user_uuid", userUUID.String()), zap.String("cluster_uuid", clusterUUID.String()))
 			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+
 			return
 		}
-		logger.Error("Failed to check user cluster access", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		logger.Error("Failed to check user cluster access", zap.Error(membershipErr))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+
 		return
 	}
 
 	cluster, err := h.clusterRepo.FindByUUID(c.Request.Context(), clusterUUID)
 	if err != nil {
-		if err == domain.ErrClusterNotFound {
+		if errors.Is(err, domain.ErrClusterNotFound) {
 			logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
 			c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+
 			return
 		}
+
 		logger.Error("Get cluster failed", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
 		return
 	}
 
@@ -365,7 +419,9 @@ func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster) gin.H {
 
 func (h *ClusterHandler) decodeCreateClusterRequest(c *gin.Context, workspaceUUID uuid.UUID) (*domain.Cluster, error) {
 	var req createClusterRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+
+	err := c.ShouldBindJSON(&req)
+	if err != nil {
 		var validationErrs validator.ValidationErrors
 		if errors.As(err, &validationErrs) {
 			for _, fieldErr := range validationErrs {
@@ -379,6 +435,7 @@ func (h *ClusterHandler) decodeCreateClusterRequest(c *gin.Context, workspaceUUI
 				}
 			}
 		}
+
 		return nil, errCreateClusterPayloadInvalid
 	}
 

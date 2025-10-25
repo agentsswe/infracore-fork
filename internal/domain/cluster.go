@@ -12,23 +12,23 @@ type Cluster struct {
 	bun.BaseModel `bun:"table:clusters"`
 
 	UUID               uuid.UUID       `bun:"uuid,pk,type:uuid,default:gen_random_uuid(),nullzero"`
-	Name               string          `bun:"name,notnull" validate:"required,max=255"`
-	SeedClusterUUID    uuid.UUID       `bun:"seed_cluster_uuid,type:uuid,notnull" validate:"required"`
+	Name               string          `bun:"name,notnull"                                         validate:"required,max=255"`
+	SeedClusterUUID    uuid.UUID       `bun:"seed_cluster_uuid,type:uuid,notnull"                  validate:"required"`
 	SeedCluster        *SeedCluster    `bun:"rel:belongs-to,join:seed_cluster_uuid=uuid"`
-	WorkspaceUUID      uuid.UUID       `bun:"workspace_uuid,type:uuid,notnull" validate:"required"`
+	WorkspaceUUID      uuid.UUID       `bun:"workspace_uuid,type:uuid,notnull"                     validate:"required"`
 	Workspace          *Workspace      `bun:"rel:belongs-to,join:workspace_uuid=uuid"`
-	ClusterVersionUUID uuid.UUID       `bun:"cluster_version_uuid,type:uuid,notnull" validate:"required"`
+	ClusterVersionUUID uuid.UUID       `bun:"cluster_version_uuid,type:uuid,notnull"               validate:"required"`
 	ClusterVersion     *ClusterVersion `bun:"rel:belongs-to,join:cluster_version_uuid=uuid"`
-	NodeCIDR           string          `bun:"node_cidr,notnull,type:cidr" validate:"required"`
-	PlanUUID           uuid.UUID       `bun:"plan_uuid,type:uuid,notnull" validate:"required"`
+	NodeCIDR           string          `bun:"node_cidr,notnull,type:cidr"                          validate:"required"`
+	PlanUUID           uuid.UUID       `bun:"plan_uuid,type:uuid,notnull"                          validate:"required"`
 	Plan               *Plan           `bun:"rel:belongs-to,join:plan_uuid=uuid"`
 	CreatedAt          time.Time       `bun:"created_at,notnull,default:now()"`
 	UpdatedAt          time.Time       `bun:"updated_at,notnull,default:now()"`
 	DeletedAt          *time.Time      `bun:"deleted_at,nullzero"`
 }
 
-// ResourceRequirements returns the resource requirements of the cluster
-func (c *Cluster) ResourceRequirements() (cpu, ram, storage uint64) {
+// ResourceRequirements returns the resource requirements of the cluster.
+func (c *Cluster) ResourceRequirements() (uint64, uint64, uint64) {
 	if c.Plan == nil {
 		return 0, 0, 0
 	}
@@ -36,7 +36,7 @@ func (c *Cluster) ResourceRequirements() (cpu, ram, storage uint64) {
 	return c.Plan.ResourceRequirements()
 }
 
-// IsPlaced returns true if the cluster has been placed on a seed
+// IsPlaced returns true if the cluster has been placed on a seed.
 func (c *Cluster) IsPlaced() bool {
 	return c.SeedClusterUUID != uuid.Nil
 }

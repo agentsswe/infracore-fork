@@ -40,6 +40,7 @@ func (r *workspaceRepo) Create(ctx context.Context, workspace *domain.Workspace)
 		r.logger.Error("Failed to create workspace",
 			zap.String("name", workspace.Name),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -65,12 +66,13 @@ func (r *workspaceRepo) FindByUUID(ctx context.Context, workspaceUUID uuid.UUID)
 		Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("Workspace not found", zap.String("uuid", workspaceUUID.String()))
+
 		return nil, domain.ErrWorkspaceNotFound
-	}
-	if err != nil {
+	} else if err != nil {
 		r.logger.Error("Failed to find workspace",
 			zap.String("uuid", workspaceUUID.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -101,6 +103,7 @@ func (r *workspaceRepo) Update(ctx context.Context, workspace *domain.Workspace)
 			zap.String("uuid", workspace.UUID.String()),
 			zap.String("name", workspace.Name),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -125,11 +128,13 @@ func (r *workspaceRepo) Delete(ctx context.Context, workspaceUUID uuid.UUID) err
 		r.logger.Error("Failed to delete workspace",
 			zap.String("uuid", workspaceUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
 	if affected, _ := res.RowsAffected(); affected == 0 {
 		r.logger.Warn("Workspace not found", zap.String("uuid", workspaceUUID.String()))
+
 		return domain.ErrWorkspaceNotFound
 	}
 
@@ -147,6 +152,7 @@ func (r *workspaceRepo) List(ctx context.Context, limit, offset int) ([]*domain.
 		zap.Int("offset", offset))
 
 	var workspaces []*domain.Workspace
+
 	err := r.db.NewSelect().
 		Model(&workspaces).
 		OrderExpr("created_at DESC").
@@ -158,6 +164,7 @@ func (r *workspaceRepo) List(ctx context.Context, limit, offset int) ([]*domain.
 			zap.Int("limit", limit),
 			zap.Int("offset", offset),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -174,6 +181,7 @@ func (r *workspaceRepo) ListByUserUUID(ctx context.Context, userUUID uuid.UUID) 
 	r.logger.Debug("Listing workspaces for user", zap.String("user_uuid", userUUID.String()))
 
 	var workspaces []*domain.Workspace
+
 	err := r.db.NewSelect().
 		Model(&workspaces).
 		Join("JOIN user_workspaces uw ON uw.workspace_uuid = workspace.uuid").
@@ -184,6 +192,7 @@ func (r *workspaceRepo) ListByUserUUID(ctx context.Context, userUUID uuid.UUID) 
 		r.logger.Error("Failed to list workspaces for user",
 			zap.String("user_uuid", userUUID.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
 

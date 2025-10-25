@@ -12,10 +12,10 @@ type User struct {
 	bun.BaseModel `bun:"table:users"`
 
 	UUID       uuid.UUID `bun:"uuid,pk,type:uuid,default:gen_random_uuid(),nullzero"`
-	Email      string    `bun:"email,notnull,unique:idx_users_email" validate:"required,email,max=255"`
-	Password   string    `bun:"password,notnull" validate:"required,min=8"`
-	FirstName  string    `bun:"first_name,notnull" validate:"required,max=50"`
-	LastName   string    `bun:"last_name,notnull" validate:"required,max=50"`
+	Email      string    `bun:"email,notnull,unique:idx_users_email"                 validate:"required,email,max=255"`
+	Password   string    `bun:"password,notnull"                                     validate:"required,min=8"`
+	FirstName  string    `bun:"first_name,notnull"                                   validate:"required,max=50"`
+	LastName   string    `bun:"last_name,notnull"                                    validate:"required,max=50"`
 	IsVerified bool      `bun:"is_verified,notnull,default:false"`
 	CreatedAt  time.Time `bun:"created_at,notnull,default:now()"`
 	UpdatedAt  time.Time `bun:"updated_at,notnull,default:now()"`

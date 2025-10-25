@@ -27,6 +27,7 @@ type createWorkspaceRequest struct {
 
 func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 	requestID := c.GetString("request_id")
+
 	userUUID, err := getUserUUIDFromContext(c)
 	if err != nil {
 		h.logger.Error("Failed to load user UUID from context",
@@ -84,6 +85,7 @@ func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 
 func (h *WorkspaceHandler) ListWorkspaces(c *gin.Context) {
 	requestID := c.GetString("request_id")
+
 	userUUID, err := getUserUUIDFromContext(c)
 	if err != nil {
 		h.logger.Error("Failed to load user UUID from context",

@@ -52,7 +52,8 @@ func main() {
 		logger.Fatal("Failed to connect to DB", zap.Error(err))
 	}
 
-	if err := repository.AutoMigrate(ctx, db, logger); err != nil {
+	err = repository.AutoMigrate(ctx, db, logger)
+	if err != nil {
 		logger.Fatal("Failed to auto-migrate schema", zap.Error(err))
 	}
 
@@ -112,7 +113,8 @@ func main() {
 	}
 
 	// Close DB
-	if err := db.Close(); err != nil {
+	err = db.Close()
+	if err != nil {
 		logger.Error("Failed to close DB", zap.Error(err))
 	} else {
 		logger.Info("DB closed")

@@ -13,7 +13,7 @@ type ClusterVersion struct {
 	bun.BaseModel `bun:"table:cluster_versions"`
 
 	UUID      uuid.UUID `bun:"uuid,pk,type:uuid,default:gen_random_uuid(),nullzero"`
-	Name      string    `bun:"name,notnull,unique" validate:"required,max=255"`
+	Name      string    `bun:"name,notnull,unique"                                  validate:"required,max=255"`
 	Available bool      `bun:"available,notnull,default:false"`
 	CreatedAt time.Time `bun:"created_at,notnull,default:now()"`
 	UpdatedAt time.Time `bun:"updated_at,notnull,default:now()"`

@@ -44,6 +44,7 @@ func (r *regionRepo) Create(ctx context.Context, region *domain.Region) error {
 		r.logger.Error("Failed to create region",
 			zap.String("name", region.Name),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -69,15 +70,18 @@ func (r *regionRepo) Delete(ctx context.Context, regionUUID uuid.UUID) error {
 		r.logger.Error("Failed to delete region",
 			zap.String("uuid", regionUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
 	if affected, _ := res.RowsAffected(); affected == 0 {
 		r.logger.Warn("Region not found", zap.String("uuid", regionUUID.String()))
+
 		return domain.ErrRegionNotFound
 	}
 
 	r.logger.Info("Region deleted successfully", zap.String("uuid", regionUUID.String()))
+
 	return nil
 }
 
@@ -96,12 +100,15 @@ func (r *regionRepo) FindByUUID(ctx context.Context, regionUUID uuid.UUID) (*dom
 		Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("Region not found", zap.String("uuid", regionUUID.String()))
+
 		return nil, domain.ErrRegionNotFound
 	}
+
 	if err != nil {
 		r.logger.Error("Failed to find region",
 			zap.String("uuid", regionUUID.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -127,12 +134,15 @@ func (r *regionRepo) FindByName(ctx context.Context, name string) (*domain.Regio
 		Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("Region not found", zap.String("name", name))
+
 		return nil, domain.ErrRegionNotFound
 	}
+
 	if err != nil {
 		r.logger.Error("Failed to find region",
 			zap.String("name", name),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -167,6 +177,7 @@ func (r *regionRepo) Update(ctx context.Context, region *domain.Region) error {
 			zap.String("uuid", region.UUID.String()),
 			zap.String("name", region.Name),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -189,6 +200,7 @@ func (r *regionRepo) List(ctx context.Context, limit, offset int, enabled *bool)
 		zap.Any("enabled", enabled))
 
 	var regions []*domain.Region
+
 	query := r.db.NewSelect().
 		Model(&regions).
 		OrderExpr("created_at DESC").
@@ -205,6 +217,7 @@ func (r *regionRepo) List(ctx context.Context, limit, offset int, enabled *bool)
 			zap.Int("limit", limit),
 			zap.Int("offset", offset),
 			zap.Error(err))
+
 		return nil, err
 	}
 

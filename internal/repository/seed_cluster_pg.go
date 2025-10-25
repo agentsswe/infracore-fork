@@ -42,6 +42,7 @@ func (r *seedClusterRepo) Create(ctx context.Context, seedCluster *domain.SeedCl
 		r.logger.Error("Failed to create seed cluster",
 			zap.String("slug", seedCluster.Slug),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -66,11 +67,13 @@ func (r *seedClusterRepo) Delete(ctx context.Context, seedUUID uuid.UUID) error 
 		r.logger.Error("Failed to delete seed cluster",
 			zap.String("uuid", seedUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
 	if affected, _ := res.RowsAffected(); affected == 0 {
 		r.logger.Warn("Seed cluster not found", zap.String("uuid", seedUUID.String()))
+
 		return domain.ErrSeedClusterNotFound
 	}
 
@@ -94,12 +97,15 @@ func (r *seedClusterRepo) FindByUUID(ctx context.Context, seedUUID uuid.UUID) (*
 		Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("Seed cluster not found", zap.String("uuid", seedUUID.String()))
+
 		return nil, domain.ErrSeedClusterNotFound
 	}
+
 	if err != nil {
 		r.logger.Error("Failed to find seed cluster",
 			zap.String("uuid", seedUUID.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -125,18 +131,22 @@ func (r *seedClusterRepo) FindBySlug(ctx context.Context, slug string) (*domain.
 		Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("Seed cluster not found", zap.String("slug", slug))
+
 		return nil, domain.ErrSeedClusterNotFound
 	}
+
 	if err != nil {
 		r.logger.Error("Failed to find seed cluster",
 			zap.String("slug", slug),
 			zap.Error(err))
+
 		return nil, err
 	}
 
 	r.logger.Info("Seed cluster found",
 		zap.String("uuid", seedCluster.UUID.String()),
 		zap.String("slug", slug))
+
 
 	return seedCluster, nil
 }
@@ -151,6 +161,7 @@ func (r *seedClusterRepo) List(ctx context.Context, limit, offset int, regionUUI
 		zap.Any("region_uuid", regionUUID))
 
 	var seedClusters []*domain.SeedCluster
+
 	query := r.db.NewSelect().
 		Model(&seedClusters).
 		OrderExpr("created_at DESC").
@@ -167,6 +178,7 @@ func (r *seedClusterRepo) List(ctx context.Context, limit, offset int, regionUUI
 			zap.Int("limit", limit),
 			zap.Int("offset", offset),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -184,6 +196,7 @@ func (r *seedClusterRepo) ListActive(ctx context.Context, regionUUID *uuid.UUID)
 		zap.Any("region_uuid", regionUUID))
 
 	var seedClusters []*domain.SeedCluster
+
 	query := r.db.NewSelect().
 		Model(&seedClusters).
 		Where("enabled = ?", true).
@@ -197,11 +210,13 @@ func (r *seedClusterRepo) ListActive(ctx context.Context, regionUUID *uuid.UUID)
 	if err != nil {
 		r.logger.Error("Failed to list active seed clusters",
 			zap.Error(err))
+
 		return nil, err
 	}
 
 	r.logger.Info("Active seed clusters listed successfully",
 		zap.Int("count", len(seedClusters)))
+
 
 	return seedClusters, nil
 }
@@ -225,12 +240,14 @@ func (r *seedClusterRepo) Update(ctx context.Context, seedCluster *domain.SeedCl
 		r.logger.Error("Failed to update seed cluster",
 			zap.String("uuid", seedCluster.UUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
 	r.logger.Info("Seed cluster updated successfully",
 		zap.String("uuid", seedCluster.UUID.String()),
 		zap.String("slug", seedCluster.Slug))
+
 
 	return nil
 }
@@ -255,11 +272,13 @@ func (r *seedClusterRepo) UpdateResources(ctx context.Context, seedUUID uuid.UUI
 		r.logger.Error("Failed to update seed cluster resources",
 			zap.String("uuid", seedUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
 	r.logger.Info("Seed cluster resources updated",
 		zap.String("uuid", seedUUID.String()))
+
 
 	return nil
 }
@@ -286,17 +305,20 @@ func (r *seedClusterRepo) IncrementAllocation(ctx context.Context, seedUUID uuid
 		r.logger.Error("Failed to increment seed cluster allocation",
 			zap.String("uuid", seedUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
 	if affected, _ := res.RowsAffected(); affected == 0 {
 		r.logger.Warn("Insufficient capacity or seed not found",
 			zap.String("uuid", seedUUID.String()))
+
 		return domain.ErrInsufficientCapacity
 	}
 
 	r.logger.Info("Seed cluster allocation incremented",
 		zap.String("uuid", seedUUID.String()))
+
 
 	return nil
 }
@@ -321,11 +343,13 @@ func (r *seedClusterRepo) DecrementAllocation(ctx context.Context, seedUUID uuid
 		r.logger.Error("Failed to decrement seed cluster allocation",
 			zap.String("uuid", seedUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
 	r.logger.Info("Seed cluster allocation decremented",
 		zap.String("uuid", seedUUID.String()))
+
 
 	return nil
 }

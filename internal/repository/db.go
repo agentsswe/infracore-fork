@@ -14,10 +14,12 @@ func NewDB(ctx context.Context, dsn string) (*bun.DB, error) {
 	connector := pgdriver.NewConnector(pgdriver.WithDSN(dsn))
 	sqlDB := sql.OpenDB(connector)
 
-	if err := sqlDB.PingContext(ctx); err != nil {
+	err := sqlDB.PingContext(ctx)
+	if err != nil {
 		return nil, err
 	}
 
 	db := bun.NewDB(sqlDB, pgdialect.New())
+
 	return db, nil
 }

@@ -52,6 +52,7 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 				zap.String("cluster_version_uuid", cluster.ClusterVersionUUID.String()),
 				zap.Error(err))
 		}
+
 		return nil, err
 	}
 
@@ -59,6 +60,7 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		s.logger.Warn("Requested cluster version unavailable",
 			zap.String("cluster_name", cluster.Name),
 			zap.String("cluster_version_uuid", cluster.ClusterVersionUUID.String()))
+
 		return nil, domain.ErrClusterVersionUnavailable
 	}
 
@@ -76,6 +78,7 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 				zap.String("plan_uuid", cluster.PlanUUID.String()),
 				zap.Error(err))
 		}
+
 		return nil, err
 	}
 
@@ -91,7 +94,8 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		return nil, err
 	}
 
-	if err := s.reserveSeedResources(ctx, bestScore.SeedCluster.UUID, cluster); err != nil {
+	err = s.reserveSeedResources(ctx, bestScore.SeedCluster.UUID, cluster)
+	if err != nil {
 		s.logger.Error("Failed to reserve resources for cluster creation",
 			zap.String("cluster_name", cluster.Name),
 			zap.String("seed_uuid", bestScore.SeedCluster.UUID.String()),
@@ -103,12 +107,14 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 
 	cluster.SeedClusterUUID = bestScore.SeedCluster.UUID
 
-	if err := s.clusterRepo.Create(ctx, cluster); err != nil {
+	err = s.clusterRepo.Create(ctx, cluster)
+	if err != nil {
 		s.logger.Error("Failed to create cluster",
 			zap.String("cluster_name", cluster.Name),
 			zap.Error(err))
 
 		_ = s.releaseSeedResources(ctx, bestScore.SeedCluster.UUID, cluster)
+
 		return nil, err
 	}
 
@@ -138,6 +144,7 @@ func (s *ClusterService) selectBestSeed(ctx context.Context, cluster *domain.Clu
 	}
 
 	scores := s.scorer.ScoreSeeds(cluster, seeds)
+
 	bestScore, err := s.scorer.SelectBestSeed(scores)
 	if err != nil {
 		return nil, err
@@ -165,5 +172,6 @@ func (s *ClusterService) releaseSeedResources(ctx context.Context, seedUUID uuid
 	}
 
 	cpuReq, ramReq, _ := cluster.ResourceRequirements()
+
 	return s.seedClusterRepo.DecrementAllocation(ctx, seedUUID, cpuReq, ramReq)
 }

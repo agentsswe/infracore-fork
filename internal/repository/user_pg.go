@@ -41,6 +41,7 @@ func (r *userRepo) Create(ctx context.Context, user *domain.User) error {
 		r.logger.Error("Failed to create user",
 			zap.String("email", user.Email),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -67,12 +68,15 @@ func (r *userRepo) FindByEmail(ctx context.Context, email string) (*domain.User,
 		Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("User not found", zap.String("email", email))
+
 		return nil, domain.ErrUserNotFound
 	}
+
 	if err != nil {
 		r.logger.Error("Failed to find user by email",
 			zap.String("email", email),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -99,12 +103,15 @@ func (r *userRepo) FindByUUID(ctx context.Context, userUUID uuid.UUID) (*domain.
 		Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("User not found", zap.String("uuid", userUUID.String()))
+
 		return nil, domain.ErrUserNotFound
 	}
+
 	if err != nil {
 		r.logger.Error("Failed to find user by UUID",
 			zap.String("uuid", userUUID.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -136,6 +143,7 @@ func (r *userRepo) AddWorkspace(ctx context.Context, userUUID, workspaceUUID uui
 			zap.String("user_uuid", userUUID.String()),
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -148,6 +156,7 @@ func (r *userRepo) AddWorkspace(ctx context.Context, userUUID, workspaceUUID uui
 		r.logger.Error("Failed to update user timestamp after workspace add",
 			zap.String("user_uuid", userUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -176,6 +185,7 @@ func (r *userRepo) RemoveWorkspace(ctx context.Context, userUUID, workspaceUUID 
 			zap.String("user_uuid", userUUID.String()),
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -194,6 +204,7 @@ func (r *userRepo) RemoveWorkspace(ctx context.Context, userUUID, workspaceUUID 
 		r.logger.Error("Failed to update user timestamp after workspace removal",
 			zap.String("user_uuid", userUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -222,6 +233,7 @@ func (r *userRepo) EnsureWorkspaceMembership(ctx context.Context, userUUID, work
 			zap.String("user_uuid", userUUID.String()),
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -229,6 +241,7 @@ func (r *userRepo) EnsureWorkspaceMembership(ctx context.Context, userUUID, work
 		r.logger.Warn("User does not belong to workspace",
 			zap.String("user_uuid", userUUID.String()),
 			zap.String("workspace_uuid", workspaceUUID.String()))
+
 		return domain.ErrForbidden
 	}
 
@@ -243,6 +256,7 @@ func (r *userRepo) ListWorkspaceUUIDs(ctx context.Context, userUUID uuid.UUID) (
 		zap.String("user_uuid", userUUID.String()))
 
 	var workspaceUUIDs []uuid.UUID
+
 	err := r.db.NewSelect().
 		Model((*domain.UserWorkspace)(nil)).
 		Column("workspace_uuid").
@@ -252,6 +266,7 @@ func (r *userRepo) ListWorkspaceUUIDs(ctx context.Context, userUUID uuid.UUID) (
 		r.logger.Error("Failed to query user workspace memberships",
 			zap.String("user_uuid", userUUID.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -279,6 +294,7 @@ func (r *userRepo) CreateRefreshToken(ctx context.Context, token *domain.Refresh
 			zap.String("token", token.Token),
 			zap.String("user_uuid", token.UserUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -304,12 +320,15 @@ func (r *userRepo) FindRefreshToken(ctx context.Context, token string) (*domain.
 		Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("Refresh token not found", zap.String("token", token))
+
 		return nil, domain.ErrRefreshTokenNotFound
 	}
+
 	if err != nil {
 		r.logger.Error("Failed to find refresh token",
 			zap.String("token", token),
 			zap.Error(err))
+
 		return nil, err
 	}
 

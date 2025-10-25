@@ -42,6 +42,7 @@ func (r *clusterRepo) Create(ctx context.Context, cluster *domain.Cluster) error
 		r.logger.Error("Failed to create cluster",
 			zap.String("name", cluster.Name),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -71,14 +72,18 @@ func (r *clusterRepo) FindByUUID(ctx context.Context, clusterUUID uuid.UUID) (*d
 		Where("cluster.uuid = ?", clusterUUID).
 		Limit(1).
 		Scan(ctx)
+
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
+
 		return nil, domain.ErrClusterNotFound
 	}
+
 	if err != nil {
 		r.logger.Error("Failed to find cluster",
 			zap.String("uuid", clusterUUID.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -99,6 +104,7 @@ func (r *clusterRepo) FindByWorkspaceUUID(ctx context.Context, workspaceUUID uui
 		zap.Bool("preload_plan", opts.PreloadPlan))
 
 	var clusters []*domain.Cluster
+
 	query := r.db.NewSelect().
 		Model(&clusters).
 		Where("cluster.workspace_uuid = ?", workspaceUUID).
@@ -125,6 +131,7 @@ func (r *clusterRepo) FindByWorkspaceUUID(ctx context.Context, workspaceUUID uui
 		r.logger.Error("Failed to find clusters by workspace UUID",
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -140,6 +147,7 @@ func (r *clusterRepo) FindBySeedClusterUUID(ctx context.Context, seedClusterUUID
 		zap.Bool("include_deleted", includeDeleted))
 
 	var clusters []*domain.Cluster
+
 	query := r.db.NewSelect().
 		Model(&clusters).
 		Where("seed_cluster_uuid = ?", seedClusterUUID).
@@ -154,6 +162,7 @@ func (r *clusterRepo) FindBySeedClusterUUID(ctx context.Context, seedClusterUUID
 		r.logger.Error("Failed to find clusters by seed cluster UUID",
 			zap.String("seed_cluster_uuid", seedClusterUUID.String()),
 			zap.Error(err))
+
 		return nil, err
 	}
 
@@ -174,14 +183,18 @@ func (r *clusterRepo) FindWorkspaceUUID(ctx context.Context, clusterUUID uuid.UU
 		Where("uuid = ?", clusterUUID).
 		Limit(1).
 		Scan(ctx, &workspaceUUID)
+
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("Cluster not found while resolving workspace", zap.String("uuid", clusterUUID.String()))
+
 		return uuid.Nil, domain.ErrClusterNotFound
 	}
+
 	if err != nil {
 		r.logger.Error("Failed to resolve workspace for cluster",
 			zap.String("uuid", clusterUUID.String()),
 			zap.Error(err))
+
 		return uuid.Nil, err
 	}
 
@@ -207,6 +220,7 @@ func (r *clusterRepo) Update(ctx context.Context, cluster *domain.Cluster) error
 		r.logger.Error("Failed to update cluster",
 			zap.String("uuid", cluster.UUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
@@ -235,12 +249,14 @@ func (r *clusterRepo) Delete(ctx context.Context, clusterUUID uuid.UUID) error {
 		r.logger.Error("Failed to delete cluster",
 			zap.String("uuid", clusterUUID.String()),
 			zap.Error(err))
+
 		return err
 	}
 
 	if affected, _ := res.RowsAffected(); affected == 0 {
 		r.logger.Warn("Cluster not found or already deleted",
 			zap.String("uuid", clusterUUID.String()))
+
 		return domain.ErrClusterNotFound
 	}
 
@@ -259,6 +275,7 @@ func (r *clusterRepo) List(ctx context.Context, limit, offset int, includeDelete
 		zap.Bool("include_deleted", includeDeleted))
 
 	var clusters []*domain.Cluster
+
 	query := r.db.NewSelect().
 		Model(&clusters).
 		OrderExpr("created_at DESC").
@@ -273,6 +290,7 @@ func (r *clusterRepo) List(ctx context.Context, limit, offset int, includeDelete
 	if err != nil {
 		r.logger.Error("Failed to list clusters",
 			zap.Error(err))
+
 		return nil, err
 	}
 

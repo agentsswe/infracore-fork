@@ -13,11 +13,11 @@ type SeedCluster struct {
 
 	UUID         uuid.UUID  `bun:"uuid,pk,type:uuid,default:gen_random_uuid(),nullzero"`
 	Slug         string     `bun:"slug,notnull,unique"`
-	RegionUUID   uuid.UUID  `bun:"region_uuid,type:uuid,notnull" validate:"required"`
+	RegionUUID   uuid.UUID  `bun:"region_uuid,type:uuid,notnull"                        validate:"required"`
 	Region       *Region    `bun:"rel:belongs-to,join:region_uuid=uuid"`
 	Enabled      bool       `bun:"enabled,notnull,default:false"`
-	CPUCapacity  uint64     `bun:"cpu_capacity,notnull,type:bigint" validate:"required"`
-	RAMCapacity  uint64     `bun:"ram_capacity,notnull,type:bigint" validate:"required"`
+	CPUCapacity  uint64     `bun:"cpu_capacity,notnull,type:bigint"                     validate:"required"`
+	RAMCapacity  uint64     `bun:"ram_capacity,notnull,type:bigint"                     validate:"required"`
 	CPUAllocated uint64     `bun:"cpu_allocated,notnull,type:bigint,default:0"`
 	RAMAllocated uint64     `bun:"ram_allocated,notnull,type:bigint,default:0"`
 	CreatedAt    time.Time  `bun:"created_at,notnull,default:now()"`
@@ -25,26 +25,33 @@ type SeedCluster struct {
 	Clusters     []*Cluster `bun:"rel:has-many,join:uuid=seed_cluster_uuid"`
 }
 
-// AvailableResources returns the available resources on the seed
-func (s *SeedCluster) AvailableResources() (cpu, ram uint64) {
-	return s.CPUCapacity - s.CPUAllocated,
-		s.RAMCapacity - s.RAMAllocated
+// AvailableResources returns the available resources on the seed.
+func (s *SeedCluster) AvailableResources() (uint64, uint64) {
+	availCPU := s.CPUCapacity - s.CPUAllocated
+	availRAM := s.RAMCapacity - s.RAMAllocated
+
+	return availCPU, availRAM
 }
 
-// UtilizationPercent returns resource utilization as percentage
-func (s *SeedCluster) UtilizationPercent() (cpu, ram float64) {
+// UtilizationPercent returns resource utilization as percentage.
+func (s *SeedCluster) UtilizationPercent() (float64, float64) {
+	var cpuUtil, ramUtil float64
+
 	if s.CPUCapacity > 0 {
-		cpu = float64(s.CPUAllocated) / float64(s.CPUCapacity) * 100
+		cpuUtil = float64(s.CPUAllocated) / float64(s.CPUCapacity) * 100
 	}
+
 	if s.RAMCapacity > 0 {
-		ram = float64(s.RAMAllocated) / float64(s.RAMCapacity) * 100
+		ramUtil = float64(s.RAMAllocated) / float64(s.RAMCapacity) * 100
 	}
-	return
+
+	return cpuUtil, ramUtil
 }
 
-// CanFit checks if the seed can accommodate the requested resources
+// CanFit checks if the seed can accommodate the requested resources.
 func (s *SeedCluster) CanFit(cpuReq, ramReq uint64) bool {
 	availCPU, availRAM := s.AvailableResources()
+
 	return availCPU >= cpuReq && availRAM >= ramReq
 }
 

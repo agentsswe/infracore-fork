@@ -38,16 +38,21 @@ func (r *planRepo) FindByUUID(ctx context.Context, id uuid.UUID) (*domain.Plan, 
 		Where("uuid = ?", id).
 		Limit(1).
 		Scan(ctx)
+
 	if errors.Is(err, sql.ErrNoRows) {
 		r.logger.Warn("Plan not found", zap.String("uuid", id.String()))
+
 		return nil, domain.ErrPlanNotFound
 	}
+
 	if err != nil {
 		r.logger.Error("Failed to find plan by UUID", zap.String("uuid", id.String()), zap.Error(err))
+
 		return nil, err
 	}
 
 	r.logger.Info("Plan found", zap.String("uuid", id.String()))
+
 	return plan, nil
 }
 
@@ -58,6 +63,7 @@ func (r *planRepo) List(ctx context.Context, limit, offset int) ([]*domain.Plan,
 	r.logger.Debug("Listing plans", zap.Int("limit", limit), zap.Int("offset", offset))
 
 	var plans []*domain.Plan
+
 	err := r.db.NewSelect().
 		Model(&plans).
 		OrderExpr("created_at DESC").
@@ -66,9 +72,11 @@ func (r *planRepo) List(ctx context.Context, limit, offset int) ([]*domain.Plan,
 		Scan(ctx)
 	if err != nil {
 		r.logger.Error("Failed to list plans", zap.Error(err))
+
 		return nil, err
 	}
 
 	r.logger.Info("Plans listed successfully", zap.Int("count", len(plans)))
+
 	return plans, nil
 }
