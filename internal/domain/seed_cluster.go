@@ -22,7 +22,7 @@ type SeedCluster struct {
 	RAMAllocated uint64     `bun:"ram_allocated,notnull,type:bigint,default:0"`
 	CreatedAt    time.Time  `bun:"created_at,notnull,default:now()"`
 	UpdatedAt    time.Time  `bun:"updated_at,notnull,default:now()"`
-	Clusters     []*Cluster `bun:"rel:has-many,join:uuid=seed_cluster_uuid,omitempty"`
+	Clusters     []*Cluster `bun:"rel:has-many,join:uuid=seed_cluster_uuid"`
 }
 
 // AvailableResources returns the available resources on the seed

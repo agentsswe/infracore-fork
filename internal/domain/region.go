@@ -13,10 +13,10 @@ type Region struct {
 
 	UUID       uuid.UUID `bun:"uuid,pk,type:uuid,default:gen_random_uuid(),nullzero"`
 	Slug       string    `bun:"slug,notnull,unique" validate:"required,max=255"`
-	Name       string    `bun:"name,notnull,index:idx_regions_name" validate:"required,max=255"`
+	Name       string    `bun:"name,notnull,unique" validate:"required,max=255"`
 	Location   string    `bun:"location,notnull" validate:"required,max=255"`
 	RegionArea string    `bun:"region_area,notnull" validate:"required,max=255"`
-	Enabled    bool      `bun:"enabled,notnull,default:false,index:idx_regions_enabled"`
+	Enabled    bool      `bun:"enabled,notnull,default:false"`
 	CreatedAt  time.Time `bun:"created_at,notnull,default:now()"`
 	UpdatedAt  time.Time `bun:"updated_at,notnull,default:now()"`
 }

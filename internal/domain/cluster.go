@@ -13,9 +13,9 @@ type Cluster struct {
 
 	UUID               uuid.UUID       `bun:"uuid,pk,type:uuid,default:gen_random_uuid(),nullzero"`
 	Name               string          `bun:"name,notnull" validate:"required,max=255"`
-	SeedClusterUUID    uuid.UUID       `bun:"seed_cluster_uuid,type:uuid,notnull,index:idx_clusters_seed_cluster_uuid" validate:"required"`
+	SeedClusterUUID    uuid.UUID       `bun:"seed_cluster_uuid,type:uuid,notnull" validate:"required"`
 	SeedCluster        *SeedCluster    `bun:"rel:belongs-to,join:seed_cluster_uuid=uuid"`
-	WorkspaceUUID      uuid.UUID       `bun:"workspace_uuid,type:uuid,notnull,index:idx_clusters_workspace_uuid" validate:"required"`
+	WorkspaceUUID      uuid.UUID       `bun:"workspace_uuid,type:uuid,notnull" validate:"required"`
 	Workspace          *Workspace      `bun:"rel:belongs-to,join:workspace_uuid=uuid"`
 	ClusterVersionUUID uuid.UUID       `bun:"cluster_version_uuid,type:uuid,notnull" validate:"required"`
 	ClusterVersion     *ClusterVersion `bun:"rel:belongs-to,join:cluster_version_uuid=uuid"`

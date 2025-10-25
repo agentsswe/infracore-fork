@@ -47,7 +47,6 @@ func AutoMigrate(ctx context.Context, db *bun.DB, logger *zap.Logger) error {
 	}{
 		{"idx_regions_slug", (*domain.Region)(nil), "slug", true},
 		{"idx_users_email", (*domain.User)(nil), "email", true},
-		{"idx_regions_name", (*domain.Region)(nil), "name", false},
 		{"idx_regions_enabled", (*domain.Region)(nil), "enabled", false},
 		{"idx_seed_clusters_region_uuid", (*domain.SeedCluster)(nil), "region_uuid", false},
 		{"idx_seed_clusters_slug", (*domain.SeedCluster)(nil), "slug", true},
