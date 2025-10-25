@@ -1,15 +1,15 @@
-FROM golang:1.25-alpine AS builder
+FROM golang:1.25 AS builder
 
 WORKDIR /infracore
 
 COPY go.mod go.sum ./
 RUN go mod download
 
-RUN apk add make git
+RUN apt-get update && apt-get install -y make git
 
 COPY . .
 
-RUN make build
+RUN CGO_ENABLED=0 make build
 
 FROM alpine:latest
 
