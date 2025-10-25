@@ -32,6 +32,15 @@ services:
     networks:
       - infracore
 
+  scalar:
+    image: scalarapi/api-reference:latest
+    ports:
+      - "8000:8080"
+    volumes:
+      # Mount your OpenAPI documents directory
+      - ./openapi:/docs
+    restart: unless-stopped
+
 networks:
   infracore:
     driver: bridge
