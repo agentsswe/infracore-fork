@@ -14,26 +14,26 @@ import (
 )
 
 type ClusterHandler struct {
-	clusterRepo domain.ClusterRepository
-	clusterSvc  *service.ClusterService
-	planRepo    domain.PlanRepository
-	userRepo    domain.UserRepository
-	logger      *zap.Logger
+	clusterRepo     domain.ClusterRepository
+	clusterSvc      *service.ClusterService
+	clusterPlanRepo domain.ClusterPlanRepository
+	userRepo        domain.UserRepository
+	logger          *zap.Logger
 }
 
 func NewClusterHandler(
 	clusterRepo domain.ClusterRepository,
 	clusterSvc *service.ClusterService,
-	planRepo domain.PlanRepository,
+	clusterPlanRepo domain.ClusterPlanRepository,
 	userRepo domain.UserRepository,
 	logger *zap.Logger,
 ) *ClusterHandler {
 	return &ClusterHandler{
-		clusterRepo: clusterRepo,
-		clusterSvc:  clusterSvc,
-		planRepo:    planRepo,
-		userRepo:    userRepo,
-		logger:      logger,
+		clusterRepo:     clusterRepo,
+		clusterSvc:      clusterSvc,
+		clusterPlanRepo: clusterPlanRepo,
+		userRepo:        userRepo,
+		logger:          logger,
 	}
 }
 
@@ -46,7 +46,7 @@ type createClusterRequest struct {
 
 var (
 	errCreateClusterPayloadInvalid = errors.New("invalid payload")
-	errCreateClusterPlanUUID       = errors.New("invalid plan uuid")
+	errCreateClusterPlanUUID       = errors.New("invalid cluster plan uuid")
 	errCreateClusterVersionUUID    = errors.New("invalid version uuid")
 	errCreateClusterNodeCIDR       = errors.New("invalid node cidr")
 )
@@ -202,10 +202,10 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 			logger.Warn("Invalid create cluster payload", zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
 		case errors.Is(err, errCreateClusterPlanUUID):
-			logger.Warn("Invalid plan UUID in payload",
+			logger.Warn("Invalid cluster plan UUID in payload",
 				zap.String("workspace_uuid", workspaceUUID.String()),
 				zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid plan uuid"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid cluster plan uuid"})
 		case errors.Is(err, errCreateClusterVersionUUID):
 			logger.Warn("Invalid cluster version UUID in payload",
 				zap.String("workspace_uuid", workspaceUUID.String()),
@@ -256,12 +256,12 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 			return
 		}
 
-		if errors.Is(err, domain.ErrPlanNotFound) {
-			logger.Warn("Requested plan not found",
+		if errors.Is(err, domain.ErrClusterPlanNotFound) {
+			logger.Warn("Requested cluster plan not found",
 				zap.String("workspace_uuid", workspaceUUID.String()),
 				zap.String("cluster_name", cluster.Name),
 				zap.String("plan_uuid", cluster.PlanUUID.String()))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid plan uuid"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid cluster plan uuid"})
 
 			return
 		}

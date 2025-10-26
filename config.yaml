@@ -10,3 +10,12 @@ jwt:
   secret: "your-secret-key"
   expiry: 24h
   refreshExpiry: 168h # 7 days
+kubernetes:
+  # Namespace template where seed cluster kubeconfig Secrets are stored.
+  # Use %s as a placeholder for the seed cluster slug.
+  seedNamespaceTemplate: "seed-cluster-%s"
+  workload:
+    domain_suffix: "cluster.infrado.cloud"
+    service_cidr: "10.128.0.0/12"
+    api_ingress_port: 30443
+    konnectivity_ingress_port: 30132

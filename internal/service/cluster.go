@@ -6,7 +6,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/domain"
+	"github.com/infradohq/infracore/internal/service/workload"
 	"go.uber.org/zap"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // ClusterService orchestrates lifecycle operations for clusters, including
@@ -14,26 +16,35 @@ import (
 type ClusterService struct {
 	clusterRepo        domain.ClusterRepository
 	seedClusterRepo    domain.SeedClusterRepository
-	planRepo           domain.PlanRepository
+	clusterPlanRepo    domain.ClusterPlanRepository
 	clusterVersionRepo domain.ClusterVersionRepository
+	portAllocator      *SeedPortAllocator
 	scorer             *PlacementScorer
+	capiApplier        *CAPIApplierService
+	workloadComposer   *workload.Composer
 	logger             *zap.Logger
 }
 
 func NewClusterService(
 	clusterRepo domain.ClusterRepository,
 	seedClusterRepo domain.SeedClusterRepository,
-	planRepo domain.PlanRepository,
+	clusterPlanRepo domain.ClusterPlanRepository,
 	clusterVersionRepo domain.ClusterVersionRepository,
+	portAllocator *SeedPortAllocator,
 	scorer *PlacementScorer,
+	capiApplier *CAPIApplierService,
+	workloadComposer *workload.Composer,
 	logger *zap.Logger,
 ) *ClusterService {
 	return &ClusterService{
 		clusterRepo:        clusterRepo,
 		seedClusterRepo:    seedClusterRepo,
-		planRepo:           planRepo,
+		clusterPlanRepo:    clusterPlanRepo,
 		clusterVersionRepo: clusterVersionRepo,
+		portAllocator:      portAllocator,
 		scorer:             scorer,
+		capiApplier:        capiApplier,
+		workloadComposer:   workloadComposer,
 		logger:             logger,
 	}
 }
@@ -66,14 +77,14 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 
 	cluster.ClusterVersion = version
 
-	plan, err := s.planRepo.FindByUUID(ctx, cluster.PlanUUID)
+	clusterPlan, err := s.clusterPlanRepo.FindByUUID(ctx, cluster.PlanUUID)
 	if err != nil {
-		if errors.Is(err, domain.ErrPlanNotFound) {
-			s.logger.Warn("Requested plan does not exist",
+		if errors.Is(err, domain.ErrClusterPlanNotFound) {
+			s.logger.Warn("Requested cluster plan does not exist",
 				zap.String("cluster_name", cluster.Name),
 				zap.String("plan_uuid", cluster.PlanUUID.String()))
 		} else {
-			s.logger.Error("Failed to resolve plan for cluster creation",
+			s.logger.Error("Failed to resolve cluster plan for cluster creation",
 				zap.String("cluster_name", cluster.Name),
 				zap.String("plan_uuid", cluster.PlanUUID.String()),
 				zap.Error(err))
@@ -82,7 +93,7 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		return nil, err
 	}
 
-	cluster.Plan = plan
+	cluster.Plan = clusterPlan
 
 	bestScore, err := s.selectBestSeed(ctx, cluster, regionUUID)
 	if err != nil {
@@ -118,6 +129,52 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		return nil, err
 	}
 
+	err = s.portAllocator.AllocatePorts(ctx, bestScore.SeedCluster, cluster)
+	if err != nil {
+		s.logger.Error("Failed to allocate ports for cluster",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("seed_uuid", bestScore.SeedCluster.UUID.String()),
+			zap.Error(err))
+
+		_ = s.releaseSeedResources(ctx, bestScore.SeedCluster.UUID, cluster)
+		_ = s.clusterRepo.Delete(ctx, cluster.UUID)
+
+		return nil, err
+	}
+
+	// Compose and apply workload CAPI resources for the new cluster.
+	if s.capiApplier != nil && s.workloadComposer != nil {
+		workloadObjects, composeErr := s.workloadComposer.Compose(ctx, cluster)
+		if composeErr != nil {
+			s.logger.Error("Failed to compose workload CAPI resources",
+				zap.String("cluster_uuid", cluster.UUID.String()),
+				zap.String("cluster_name", cluster.Name),
+				zap.Error(composeErr))
+		} else if len(workloadObjects) > 0 {
+			applyErr := s.capiApplier.ApplyCAPIResources(ctx, bestScore.SeedCluster.Slug, workloadObjects)
+			if applyErr != nil {
+				s.logger.Error("Failed to apply CAPI resources to seed cluster",
+					zap.String("cluster_name", cluster.Name),
+					zap.String("seed_slug", bestScore.SeedCluster.Slug),
+					zap.Error(applyErr))
+			} else {
+				s.logger.Info("Successfully applied CAPI resources to seed cluster",
+					zap.String("cluster_uuid", cluster.UUID.String()),
+					zap.String("seed_slug", bestScore.SeedCluster.Slug),
+					zap.Int("resource_count", len(workloadObjects)))
+			}
+		} else {
+			s.logger.Info("No workload CAPI resources generated for cluster",
+				zap.String("cluster_uuid", cluster.UUID.String()),
+				zap.String("cluster_name", cluster.Name))
+		}
+	} else {
+		s.logger.Debug("CAPI workload composer not fully configured, skipping application",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("cluster_name", cluster.Name))
+	}
+
 	s.logger.Info("Cluster created and placed",
 		zap.String("cluster_uuid", cluster.UUID.String()),
 		zap.String("cluster_name", cluster.Name),
@@ -131,7 +188,7 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 
 func (s *ClusterService) selectBestSeed(ctx context.Context, cluster *domain.Cluster, regionUUID *uuid.UUID) (*PlacementScore, error) {
 	if cluster.Plan == nil {
-		return nil, domain.ErrPlanNotFound
+		return nil, domain.ErrClusterPlanNotFound
 	}
 
 	seeds, err := s.seedClusterRepo.ListActive(ctx, regionUUID)
@@ -160,7 +217,7 @@ func (s *ClusterService) reserveSeedResources(ctx context.Context, seedUUID uuid
 
 	cpuReq, ramReq, _ := cluster.ResourceRequirements()
 	if cpuReq == 0 && ramReq == 0 {
-		return domain.ErrPlanNotFound
+		return domain.ErrClusterPlanNotFound
 	}
 
 	return s.seedClusterRepo.IncrementAllocation(ctx, seedUUID, cpuReq, ramReq)
@@ -171,7 +228,71 @@ func (s *ClusterService) releaseSeedResources(ctx context.Context, seedUUID uuid
 		return nil
 	}
 
-	cpuReq, ramReq, _ := cluster.ResourceRequirements()
+	var combinedErr error
 
-	return s.seedClusterRepo.DecrementAllocation(ctx, seedUUID, cpuReq, ramReq)
+	if cluster != nil {
+		if err := s.portAllocator.ReleasePorts(ctx, seedUUID, cluster); err != nil {
+			combinedErr = errors.Join(combinedErr, err)
+		}
+
+		cpuReq, ramReq, _ := cluster.ResourceRequirements()
+		if cpuReq != 0 || ramReq != 0 {
+			if err := s.seedClusterRepo.DecrementAllocation(ctx, seedUUID, cpuReq, ramReq); err != nil {
+				combinedErr = errors.Join(combinedErr, err)
+			}
+		}
+	}
+
+	return combinedErr
+}
+
+// ApplyCAPIResourcesForCluster applies CAPI resources to the seed cluster for an existing cluster.
+// This method can be used to apply or update CAPI resources after cluster creation.
+func (s *ClusterService) ApplyCAPIResourcesForCluster(ctx context.Context, cluster *domain.Cluster, resources []client.Object) error {
+	// Check if CAPI applier is configured
+	if s.capiApplier == nil {
+		s.logger.Warn("CAPI applier not configured, cannot apply resources",
+			zap.String("cluster_uuid", cluster.UUID.String()))
+		return domain.ErrCAPIApplierNotConfigured
+	}
+
+	// Validate that the cluster is placed on a seed
+	if !cluster.IsPlaced() {
+		return domain.ErrSeedClusterNotFound
+	}
+
+	// Get the seed cluster to retrieve its slug
+	seed, err := s.seedClusterRepo.FindByUUID(ctx, cluster.SeedClusterUUID)
+	if err != nil {
+		s.logger.Error("Failed to find seed cluster for CAPI resource application",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("seed_uuid", cluster.SeedClusterUUID.String()),
+			zap.Error(err))
+		return err
+	}
+
+	// Validate resources before applying
+	if err := s.capiApplier.ValidateResources(resources); err != nil {
+		s.logger.Error("CAPI resources validation failed",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.Error(err))
+		return err
+	}
+
+	// Apply CAPI resources
+	err = s.capiApplier.ApplyCAPIResources(ctx, seed.Slug, resources)
+	if err != nil {
+		s.logger.Error("Failed to apply CAPI resources",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("seed_slug", seed.Slug),
+			zap.Error(err))
+		return err
+	}
+
+	s.logger.Info("Successfully applied CAPI resources for cluster",
+		zap.String("cluster_uuid", cluster.UUID.String()),
+		zap.String("cluster_name", cluster.Name),
+		zap.String("seed_slug", seed.Slug))
+
+	return nil
 }

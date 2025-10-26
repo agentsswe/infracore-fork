@@ -20,9 +20,10 @@ func AutoMigrate(ctx context.Context, db *bun.DB, logger *zap.Logger) error {
 		(*domain.RefreshToken)(nil),
 		(*domain.Region)(nil),
 		(*domain.SeedCluster)(nil),
-		(*domain.Plan)(nil),
+		(*domain.ClusterPlan)(nil),
 		(*domain.ClusterVersion)(nil),
 		(*domain.Cluster)(nil),
+		(*domain.SeedClusterPortAllocation)(nil),
 	}
 
 	for _, table := range tables {
@@ -43,33 +44,38 @@ func AutoMigrate(ctx context.Context, db *bun.DB, logger *zap.Logger) error {
 
 	// Explicit indexes that need custom names or are not implicitly created.
 	indexes := []struct {
-		name   string
-		model  any
-		column string
-		unique bool
+		name    string
+		model   any
+		columns []string
+		unique  bool
 	}{
-		{"idx_regions_slug", (*domain.Region)(nil), "slug", true},
-		{"idx_users_email", (*domain.User)(nil), "email", true},
-		{"idx_regions_enabled", (*domain.Region)(nil), "enabled", false},
-		{"idx_seed_clusters_region_uuid", (*domain.SeedCluster)(nil), "region_uuid", false},
-		{"idx_seed_clusters_slug", (*domain.SeedCluster)(nil), "slug", true},
-		{"idx_seed_clusters_enabled", (*domain.SeedCluster)(nil), "enabled", false},
-		{"idx_cluster_versions_available", (*domain.ClusterVersion)(nil), "available", false},
-		{"idx_clusters_workspace_uuid", (*domain.Cluster)(nil), "workspace_uuid", false},
-		{"idx_clusters_seed_cluster_uuid", (*domain.Cluster)(nil), "seed_cluster_uuid", false},
-		{"idx_clusters_cluster_version_uuid", (*domain.Cluster)(nil), "cluster_version_uuid", false},
-		{"idx_refresh_tokens_token", (*domain.RefreshToken)(nil), "token", true},
+		{"idx_regions_slug", (*domain.Region)(nil), []string{"slug"}, true},
+		{"idx_users_email", (*domain.User)(nil), []string{"email"}, true},
+		{"idx_regions_enabled", (*domain.Region)(nil), []string{"enabled"}, false},
+		{"idx_seed_clusters_region_uuid", (*domain.SeedCluster)(nil), []string{"region_uuid"}, false},
+		{"idx_seed_clusters_slug", (*domain.SeedCluster)(nil), []string{"slug"}, true},
+		{"idx_seed_clusters_enabled", (*domain.SeedCluster)(nil), []string{"enabled"}, false},
+		{"idx_cluster_versions_available", (*domain.ClusterVersion)(nil), []string{"available"}, false},
+		{"idx_clusters_workspace_uuid", (*domain.Cluster)(nil), []string{"workspace_uuid"}, false},
+		{"idx_clusters_seed_cluster_uuid", (*domain.Cluster)(nil), []string{"seed_cluster_uuid"}, false},
+		{"idx_clusters_cluster_version_uuid", (*domain.Cluster)(nil), []string{"cluster_version_uuid"}, false},
+		{"idx_refresh_tokens_token", (*domain.RefreshToken)(nil), []string{"token"}, true},
+		{"idx_seed_cluster_ports_seed_port_unique", (*domain.SeedClusterPortAllocation)(nil), []string{"seed_cluster_uuid", "port"}, true},
+		{"idx_seed_cluster_ports_cluster_type_unique", (*domain.SeedClusterPortAllocation)(nil), []string{"cluster_uuid", "port_type"}, true},
 	}
 
 	for _, idx := range indexes {
 		query := db.NewCreateIndex().
 			Model(idx.model).
 			Index(idx.name).
-			Column(idx.column).
 			IfNotExists()
 
 		if idx.unique {
 			query.Unique()
+		}
+
+		for _, col := range idx.columns {
+			query.Column(col)
 		}
 
 		_, err := query.Exec(ctx)

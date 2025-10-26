@@ -1,0 +1,221 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"go.uber.org/zap"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/kubernetes"
+	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/client-go/rest"
+	"k8s.io/client-go/tools/clientcmd"
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
+	controlplanev1 "sigs.k8s.io/cluster-api/controlplane/kubeadm/api/v1beta1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+// K8sClientBuilder builds Kubernetes clients for seed clusters by retrieving
+// kubeconfig from Secrets in the runtime cluster.
+type K8sClientBuilder struct {
+	runtimeClient         kubernetes.Interface
+	seedNamespaceTemplate string
+	logger                *zap.Logger
+}
+
+// NewK8sClientBuilder creates a new K8sClientBuilder.
+// runtimeClient is the Kubernetes client for the cluster where this application runs.
+// seedNamespaceTemplate is the namespace template where seed cluster kubeconfig Secrets are stored.
+func NewK8sClientBuilder(
+	runtimeClient kubernetes.Interface,
+	seedNamespaceTemplate string,
+	logger *zap.Logger,
+) *K8sClientBuilder {
+	return &K8sClientBuilder{
+		runtimeClient:         runtimeClient,
+		seedNamespaceTemplate: seedNamespaceTemplate,
+		logger:                logger,
+	}
+}
+
+// GetSeedClusterConfig retrieves the kubeconfig for a seed cluster from a Secret.
+// The Secret name is expected to follow the pattern: <seedClusterSlug>-kubeconfig
+// The kubeconfig is expected to be stored in the "kubeconfig" key of the Secret data.
+func (b *K8sClientBuilder) GetSeedClusterConfig(ctx context.Context, seedClusterSlug string) (*rest.Config, error) {
+	secretName := fmt.Sprintf("%s-kubeconfig", seedClusterSlug)
+	namespace, err := b.namespaceForSeed(seedClusterSlug)
+	if err != nil {
+		return nil, err
+	}
+
+	b.logger.Debug("Retrieving kubeconfig from Secret",
+		zap.String("secret_name", secretName),
+		zap.String("namespace", namespace),
+		zap.String("seed_cluster_slug", seedClusterSlug))
+
+	secret, err := b.runtimeClient.CoreV1().Secrets(namespace).Get(ctx, secretName, metav1.GetOptions{})
+	if err != nil {
+		b.logger.Error("Failed to retrieve kubeconfig Secret",
+			zap.String("secret_name", secretName),
+			zap.String("namespace", namespace),
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+		return nil, fmt.Errorf("failed to retrieve kubeconfig secret %s/%s: %w", namespace, secretName, err)
+	}
+
+	kubeconfigData, ok := secret.Data["kubeconfig"]
+	if !ok {
+		b.logger.Error("Secret does not contain kubeconfig key",
+			zap.String("secret_name", secretName),
+			zap.String("namespace", namespace))
+		return nil, fmt.Errorf("secret %s/%s does not contain 'kubeconfig' key", namespace, secretName)
+	}
+
+	config, err := clientcmd.RESTConfigFromKubeConfig(kubeconfigData)
+	if err != nil {
+		b.logger.Error("Failed to parse kubeconfig",
+			zap.String("secret_name", secretName),
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+		return nil, fmt.Errorf("failed to parse kubeconfig from secret %s: %w", secretName, err)
+	}
+
+	b.logger.Info("Successfully retrieved kubeconfig for seed cluster",
+		zap.String("seed_cluster_slug", seedClusterSlug),
+		zap.String("api_server", config.Host))
+
+	return config, nil
+}
+
+// BuildClientset creates a Kubernetes clientset for a seed cluster.
+func (b *K8sClientBuilder) BuildClientset(ctx context.Context, seedClusterSlug string) (kubernetes.Interface, error) {
+	config, err := b.GetSeedClusterConfig(ctx, seedClusterSlug)
+	if err != nil {
+		return nil, err
+	}
+
+	clientset, err := kubernetes.NewForConfig(config)
+	if err != nil {
+		b.logger.Error("Failed to create Kubernetes clientset",
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+		return nil, fmt.Errorf("failed to create clientset for seed cluster %s: %w", seedClusterSlug, err)
+	}
+
+	return clientset, nil
+}
+
+// BuildDynamicClient creates a controller-runtime client for a seed cluster.
+// This is useful for working with custom resources and CAPI CRDs.
+func (b *K8sClientBuilder) BuildDynamicClient(ctx context.Context, seedClusterSlug string) (client.Client, error) {
+	config, err := b.GetSeedClusterConfig(ctx, seedClusterSlug)
+	if err != nil {
+		return nil, err
+	}
+
+	scheme := runtime.NewScheme()
+
+	if err := clientgoscheme.AddToScheme(scheme); err != nil {
+		return nil, fmt.Errorf("failed to register core kubernetes scheme: %w", err)
+	}
+
+	if err := clusterv1.AddToScheme(scheme); err != nil {
+		return nil, fmt.Errorf("failed to register cluster api scheme: %w", err)
+	}
+
+	if err := bootstrapv1.AddToScheme(scheme); err != nil {
+		return nil, fmt.Errorf("failed to register kubeadm bootstrap scheme: %w", err)
+	}
+
+	if err := controlplanev1.AddToScheme(scheme); err != nil {
+		return nil, fmt.Errorf("failed to register kubeadm control plane scheme: %w", err)
+	}
+
+	dynamicClient, err := client.New(config, client.Options{Scheme: scheme})
+	if err != nil {
+		b.logger.Error("Failed to create dynamic Kubernetes client",
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+		return nil, fmt.Errorf("failed to create dynamic client for seed cluster %s: %w", seedClusterSlug, err)
+	}
+
+	return dynamicClient, nil
+}
+
+// NewInClusterK8sClientBuilder creates a K8sClientBuilder using in-cluster configuration.
+// This should be used when the application is running inside a Kubernetes cluster.
+func NewInClusterK8sClientBuilder(seedNamespaceTemplate string, logger *zap.Logger) (*K8sClientBuilder, error) {
+	if strings.TrimSpace(seedNamespaceTemplate) == "" {
+		err := fmt.Errorf("seed namespace template must be configured")
+		logger.Error("Seed namespace template not configured", zap.Error(err))
+		return nil, err
+	}
+
+	if strings.Count(seedNamespaceTemplate, "%s") != 1 {
+		err := fmt.Errorf("seed namespace template must contain exactly one %%s placeholder")
+		logger.Error("Seed namespace template invalid", zap.Error(err))
+		return nil, err
+	}
+
+	config, err := rest.InClusterConfig()
+	if err != nil {
+		logger.Error("Failed to get in-cluster config", zap.Error(err))
+		return nil, fmt.Errorf("failed to get in-cluster config: %w", err)
+	}
+
+	clientset, err := kubernetes.NewForConfig(config)
+	if err != nil {
+		logger.Error("Failed to create Kubernetes clientset from in-cluster config", zap.Error(err))
+		return nil, fmt.Errorf("failed to create clientset: %w", err)
+	}
+
+	return NewK8sClientBuilder(clientset, seedNamespaceTemplate, logger), nil
+}
+
+// VerifySecretExists checks if a kubeconfig Secret exists for the given seed cluster.
+func (b *K8sClientBuilder) VerifySecretExists(ctx context.Context, seedClusterSlug string) error {
+	secretName := fmt.Sprintf("%s-kubeconfig", seedClusterSlug)
+
+	namespace, err := b.namespaceForSeed(seedClusterSlug)
+	if err != nil {
+		return err
+	}
+
+	_, err = b.runtimeClient.CoreV1().Secrets(namespace).Get(ctx, secretName, metav1.GetOptions{})
+	if err != nil {
+		b.logger.Warn("Kubeconfig Secret not found",
+			zap.String("secret_name", secretName),
+			zap.String("namespace", namespace),
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+		return fmt.Errorf("kubeconfig secret %s/%s not found: %w", namespace, secretName, err)
+	}
+
+	return nil
+}
+
+func (b *K8sClientBuilder) namespaceForSeed(seedClusterSlug string) (string, error) {
+	if b.seedNamespaceTemplate == "" {
+		err := fmt.Errorf("seed namespace template is empty; cannot resolve namespace for seed cluster %s", seedClusterSlug)
+		b.logger.Error("Seed namespace template not configured", zap.String("seed_cluster_slug", seedClusterSlug), zap.Error(err))
+		return "", err
+	}
+
+	if strings.Count(b.seedNamespaceTemplate, "%s") != 1 {
+		err := fmt.Errorf("seed namespace template must contain exactly one %%s placeholder; template=%q", b.seedNamespaceTemplate)
+		b.logger.Error("Seed namespace template invalid", zap.String("seed_cluster_slug", seedClusterSlug), zap.Error(err))
+		return "", err
+	}
+
+	namespace := fmt.Sprintf(b.seedNamespaceTemplate, seedClusterSlug)
+	if strings.TrimSpace(namespace) == "" {
+		err := fmt.Errorf("seed namespace template rendered empty namespace for seed cluster %s", seedClusterSlug)
+		b.logger.Error("Seed namespace template produced empty namespace", zap.String("seed_cluster_slug", seedClusterSlug), zap.Error(err))
+		return "", err
+	}
+
+	return namespace, nil
+}

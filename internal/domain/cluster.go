@@ -21,7 +21,9 @@ type Cluster struct {
 	ClusterVersion     *ClusterVersion `bun:"rel:belongs-to,join:cluster_version_uuid=uuid"`
 	NodeCIDR           string          `bun:"node_cidr,notnull,type:cidr"                          validate:"required"`
 	PlanUUID           uuid.UUID       `bun:"plan_uuid,type:uuid,notnull"                          validate:"required"`
-	Plan               *Plan           `bun:"rel:belongs-to,join:plan_uuid=uuid"`
+	Plan               *ClusterPlan    `bun:"rel:belongs-to,join:plan_uuid=uuid"`
+	APIPort            int             `bun:"api_port,notnull,type:int"`
+	KonnectivityPort   int             `bun:"konnectivity_port,notnull,type:int"`
 	CreatedAt          time.Time       `bun:"created_at,notnull,default:now()"`
 	UpdatedAt          time.Time       `bun:"updated_at,notnull,default:now()"`
 	DeletedAt          *time.Time      `bun:"deleted_at,nullzero"`

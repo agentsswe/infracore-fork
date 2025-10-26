@@ -22,6 +22,17 @@ type Config struct {
 		Expiry        time.Duration
 		RefreshExpiry time.Duration
 	}
+	Kubernetes struct {
+		// SeedNamespaceTemplate renders the namespace where seed cluster kubeconfig Secrets live.
+		// Use `%s` as placeholder for the seed cluster slug (e.g. "seed-cluster-%s").
+		SeedNamespaceTemplate string
+		Workload              struct {
+			DomainSuffix            string `mapstructure:"domain_suffix"`
+			ServiceCIDR             string `mapstructure:"service_cidr"`
+			APIIngressPort          int    `mapstructure:"api_ingress_port"`
+			KonnectivityIngressPort int    `mapstructure:"konnectivity_ingress_port"`
+		}
+	}
 }
 
 func Load() (*Config, error) {

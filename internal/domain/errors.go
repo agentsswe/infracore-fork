@@ -13,9 +13,12 @@ var (
 	ErrClusterNotFound           = errors.New("cluster not found")
 	ErrClusterVersionNotFound    = errors.New("cluster version not found")
 	ErrClusterVersionUnavailable = errors.New("cluster version unavailable")
-	ErrPlanNotFound              = errors.New("plan not found")
+	ErrClusterPlanNotFound       = errors.New("cluster plan not found")
 	ErrRefreshTokenNotFound      = errors.New("refresh token not found")
 	ErrRefreshTokenExpired       = errors.New("refresh token expired")
+	ErrNoAvailablePorts          = errors.New("no ports available in range")
+	ErrUnknownPortType           = errors.New("unknown port type")
+	ErrInvalidPortRange          = errors.New("invalid port range")
 )
 
 // Placement errors.
@@ -24,4 +27,9 @@ var (
 	ErrNoActiveSeeds        = errors.New("no active seeds available")
 	ErrPlacementFailed      = errors.New("placement failed")
 	ErrReconciliationFailed = errors.New("reconciliation failed")
+)
+
+// CAPI errors.
+var (
+	ErrCAPIApplierNotConfigured = errors.New("CAPI applier not configured")
 )

@@ -16,6 +16,7 @@ import (
 	"github.com/infradohq/infracore/internal/repository"
 	"github.com/infradohq/infracore/internal/server"
 	"github.com/infradohq/infracore/internal/service"
+	"github.com/infradohq/infracore/internal/service/workload"
 	"go.uber.org/zap"
 )
 
@@ -63,7 +64,8 @@ func main() {
 	regionRepo := repository.NewRegionRepository(db, logger)
 	seedClusterRepo := repository.NewSeedClusterRepository(db, logger)
 	clusterRepo := repository.NewClusterRepository(db, logger)
-	planRepo := repository.NewPlanRepository(db, logger)
+	seedClusterPortRepo := repository.NewSeedClusterPortRepository(db, logger)
+	clusterPlanRepo := repository.NewClusterPlanRepository(db, logger)
 	clusterVersionRepo := repository.NewClusterVersionRepository(db, logger)
 
 	// Initialize services
@@ -75,14 +77,32 @@ func main() {
 
 	// Initialize placement system components
 	placementScorer := service.NewPlacementScorer(logger)
-	clusterService := service.NewClusterService(clusterRepo, seedClusterRepo, planRepo, clusterVersionRepo, placementScorer, logger)
+
+	// Initialize Kubernetes client builder and CAPI applier
+	k8sClientBuilder, err := service.NewInClusterK8sClientBuilder(cfg.Kubernetes.SeedNamespaceTemplate, logger)
+	if err != nil {
+		logger.Fatal("Failed to initialize Kubernetes client builder", zap.Error(err))
+	}
+
+	capiApplier := service.NewCAPIApplierService(k8sClientBuilder, logger)
+	workloadComposer := workload.NewComposer(workload.Config{
+		DomainSuffix:            cfg.Kubernetes.Workload.DomainSuffix,
+		ServiceCIDR:             cfg.Kubernetes.Workload.ServiceCIDR,
+		APIIngressPort:          cfg.Kubernetes.Workload.APIIngressPort,
+		KonnectivityIngressPort: cfg.Kubernetes.Workload.KonnectivityIngressPort,
+	})
+	portAllocator := service.NewSeedPortAllocator(seedClusterPortRepo, clusterRepo, logger)
+
+	clusterService := service.NewClusterService(clusterRepo, seedClusterRepo, clusterPlanRepo, clusterVersionRepo, portAllocator, placementScorer, capiApplier, workloadComposer, logger)
+	logger.Info("Initialized CAPI workload components",
+		zap.String("seed_namespace_template", cfg.Kubernetes.SeedNamespaceTemplate))
 
 	// Initialize handlers
 	authHandler := handler.NewAuthHandler(authService, logger)
 	userHandler := handler.NewUserHandler(userService, logger)
 	workspaceHandler := handler.NewWorkspaceHandler(workspaceService, logger)
 	regionHandler := handler.NewRegionHandler(regionService, logger)
-	clusterHandler := handler.NewClusterHandler(clusterRepo, clusterService, planRepo, userRepo, logger)
+	clusterHandler := handler.NewClusterHandler(clusterRepo, clusterService, clusterPlanRepo, userRepo, logger)
 
 	srv := server.NewServer(logger, authHandler, userHandler, workspaceHandler, regionHandler, clusterHandler, regionService, cfg)
 

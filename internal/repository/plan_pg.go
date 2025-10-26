@@ -12,26 +12,26 @@ import (
 	"go.uber.org/zap"
 )
 
-type planRepo struct {
+type clusterPlanRepo struct {
 	db     *bun.DB
 	logger *zap.Logger
 }
 
-// NewPlanRepository returns a Bun-backed implementation of PlanRepository.
-func NewPlanRepository(db *bun.DB, logger *zap.Logger) domain.PlanRepository {
-	return &planRepo{
+// NewClusterPlanRepository returns a Bun-backed implementation of ClusterPlanRepository.
+func NewClusterPlanRepository(db *bun.DB, logger *zap.Logger) domain.ClusterPlanRepository {
+	return &clusterPlanRepo{
 		db:     db,
 		logger: logger,
 	}
 }
 
-func (r *planRepo) FindByUUID(ctx context.Context, id uuid.UUID) (*domain.Plan, error) {
+func (r *clusterPlanRepo) FindByUUID(ctx context.Context, id uuid.UUID) (*domain.ClusterPlan, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	plan := new(domain.Plan)
+	plan := new(domain.ClusterPlan)
 
-	r.logger.Debug("Finding plan by UUID", zap.String("uuid", id.String()))
+	r.logger.Debug("Finding cluster plan by UUID", zap.String("uuid", id.String()))
 
 	err := r.db.NewSelect().
 		Model(plan).
@@ -40,29 +40,29 @@ func (r *planRepo) FindByUUID(ctx context.Context, id uuid.UUID) (*domain.Plan, 
 		Scan(ctx)
 
 	if errors.Is(err, sql.ErrNoRows) {
-		r.logger.Warn("Plan not found", zap.String("uuid", id.String()))
+		r.logger.Warn("Cluster plan not found", zap.String("uuid", id.String()))
 
-		return nil, domain.ErrPlanNotFound
+		return nil, domain.ErrClusterPlanNotFound
 	}
 
 	if err != nil {
-		r.logger.Error("Failed to find plan by UUID", zap.String("uuid", id.String()), zap.Error(err))
+		r.logger.Error("Failed to find cluster plan by UUID", zap.String("uuid", id.String()), zap.Error(err))
 
 		return nil, err
 	}
 
-	r.logger.Info("Plan found", zap.String("uuid", id.String()))
+	r.logger.Info("Cluster plan found", zap.String("uuid", id.String()))
 
 	return plan, nil
 }
 
-func (r *planRepo) List(ctx context.Context, limit, offset int) ([]*domain.Plan, error) {
+func (r *clusterPlanRepo) List(ctx context.Context, limit, offset int) ([]*domain.ClusterPlan, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	r.logger.Debug("Listing plans", zap.Int("limit", limit), zap.Int("offset", offset))
+	r.logger.Debug("Listing cluster plans", zap.Int("limit", limit), zap.Int("offset", offset))
 
-	var plans []*domain.Plan
+	var plans []*domain.ClusterPlan
 
 	err := r.db.NewSelect().
 		Model(&plans).
@@ -71,12 +71,12 @@ func (r *planRepo) List(ctx context.Context, limit, offset int) ([]*domain.Plan,
 		Offset(offset).
 		Scan(ctx)
 	if err != nil {
-		r.logger.Error("Failed to list plans", zap.Error(err))
+		r.logger.Error("Failed to list cluster plans", zap.Error(err))
 
 		return nil, err
 	}
 
-	r.logger.Info("Plans listed successfully", zap.Int("count", len(plans)))
+	r.logger.Info("Cluster plans listed successfully", zap.Int("count", len(plans)))
 
 	return plans, nil
 }
