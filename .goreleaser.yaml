@@ -27,7 +27,6 @@ dockers:
       - ghcr.io/infradohq/infracore:{{ .Tag }}
     extra_files:
       - config.yaml
-      - migrations/
 
 checksum:
   name_template: 'checksums.txt'

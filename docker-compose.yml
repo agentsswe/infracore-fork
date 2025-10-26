@@ -37,7 +37,6 @@ services:
     ports:
       - "8000:8080"
     volumes:
-      # Mount your OpenAPI documents directory
       - ./openapi:/docs
     restart: unless-stopped
 
