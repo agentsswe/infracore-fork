@@ -13,7 +13,7 @@ type SeedCluster struct {
 
 	UUID                  uuid.UUID  `bun:"uuid,pk,type:uuid,default:gen_random_uuid(),nullzero"`
 	Slug                  string     `bun:"slug,notnull,unique"`
-	RegionUUID            uuid.UUID  `bun:"region_uuid,type:uuid,notnull"                         validate:"required"`
+	RegionUUID            uuid.UUID  `bun:"region_uuid,type:uuid,notnull"                          validate:"required"`
 	Region                *Region    `bun:"rel:belongs-to,join:region_uuid=uuid"`
 	Enabled               bool       `bun:"enabled,notnull,default:false"`
 	CPUCapacity           uint64     `bun:"cpu_capacity,notnull,type:bigint"                       validate:"required"`

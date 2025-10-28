@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"go.uber.org/zap"
@@ -14,6 +15,15 @@ type CAPIApplierService struct {
 	k8sClientBuilder *K8sClientBuilder
 	logger           *zap.Logger
 }
+
+var (
+	errResourceNotClientObject = errors.New("resource does not implement client.Object")
+	errResourceMissingGVK      = errors.New("resource missing GroupVersionKind")
+	errResourceMissingName     = errors.New("resource missing metadata.name")
+	errResourceIncompleteGVK   = errors.New("resource has incomplete GroupVersionKind")
+	errResourcesNil            = errors.New("resources cannot be nil")
+	errNoResources             = errors.New("no resources to apply")
+)
 
 // NewCAPIApplierService creates a new CAPIApplierService.
 func NewCAPIApplierService(
@@ -52,6 +62,7 @@ func (s *CAPIApplierService) ApplyCAPIResources(ctx context.Context, seedCluster
 				zap.String("seed_cluster_slug", seedClusterSlug),
 				zap.Int("resource_index", i),
 				zap.Error(err))
+
 			return fmt.Errorf("failed to apply resource %d: %w", i, err)
 		}
 	}
@@ -63,12 +74,41 @@ func (s *CAPIApplierService) ApplyCAPIResources(ctx context.Context, seedCluster
 	return nil
 }
 
+// ValidateResources validates that the CAPI resources are properly formatted.
+// This is a helper method to check resources before attempting to apply them.
+func (s *CAPIApplierService) ValidateResources(resources []client.Object) error {
+	if resources == nil {
+		return errResourcesNil
+	}
+
+	if len(resources) == 0 {
+		return errNoResources
+	}
+
+	for i, res := range resources {
+		gvk := res.GetObjectKind().GroupVersionKind()
+		if gvk.Empty() {
+			return fmt.Errorf("%w: index %d", errResourceMissingGVK, i)
+		}
+
+		if res.GetName() == "" {
+			return fmt.Errorf("%w: index %d", errResourceMissingName, i)
+		}
+
+		if gvk.Kind == "" || gvk.Version == "" || gvk.Group == "" {
+			return fmt.Errorf("%w: index %d", errResourceIncompleteGVK, i)
+		}
+	}
+
+	return nil
+}
+
 // applyResource applies a single resource to the seed cluster using Server-Side Apply.
 func (s *CAPIApplierService) applyResource(ctx context.Context, seedClient client.Client, resource client.Object, index int) error {
 	// Create a defensive copy so callers can reuse the same objects.
 	copied, ok := resource.DeepCopyObject().(client.Object)
 	if !ok {
-		return fmt.Errorf("resource %T does not implement client.Object", resource)
+		return fmt.Errorf("%w: %T", errResourceNotClientObject, resource)
 	}
 
 	gvk := copied.GetObjectKind().GroupVersionKind()
@@ -83,10 +123,11 @@ func (s *CAPIApplierService) applyResource(ctx context.Context, seedClient clien
 		zap.String("namespace", namespace))
 
 	if gvk.Empty() {
-		return fmt.Errorf("resource at index %d does not have a GroupVersionKind set", index)
+		return fmt.Errorf("%w: index %d", errResourceMissingGVK, index)
 	}
+
 	if name == "" {
-		return fmt.Errorf("resource at index %d is missing 'metadata.name' field", index)
+		return fmt.Errorf("%w: index %d", errResourceMissingName, index)
 	}
 
 	// Apply the resource using Server-Side Apply
@@ -98,6 +139,7 @@ func (s *CAPIApplierService) applyResource(ctx context.Context, seedClient clien
 			zap.String("name", name),
 			zap.String("namespace", namespace),
 			zap.Error(err))
+
 		return fmt.Errorf("failed to apply %s/%s: %w", kind, name, err)
 	}
 
@@ -106,35 +148,6 @@ func (s *CAPIApplierService) applyResource(ctx context.Context, seedClient clien
 		zap.String("kind", kind),
 		zap.String("name", name),
 		zap.String("namespace", namespace))
-
-	return nil
-}
-
-// ValidateResources validates that the CAPI resources are properly formatted.
-// This is a helper method to check resources before attempting to apply them.
-func (s *CAPIApplierService) ValidateResources(resources []client.Object) error {
-	if resources == nil {
-		return fmt.Errorf("resources cannot be nil")
-	}
-
-	if len(resources) == 0 {
-		return fmt.Errorf("no resources to apply")
-	}
-
-	for i, res := range resources {
-		gvk := res.GetObjectKind().GroupVersionKind()
-		if gvk.Empty() {
-			return fmt.Errorf("resource at index %d missing GroupVersionKind", i)
-		}
-
-		if res.GetName() == "" {
-			return fmt.Errorf("resource at index %d is missing metadata.name", i)
-		}
-
-		if gvk.Kind == "" || gvk.Version == "" || gvk.Group == "" {
-			return fmt.Errorf("resource at index %d has incomplete GroupVersionKind", i)
-		}
-	}
 
 	return nil
 }

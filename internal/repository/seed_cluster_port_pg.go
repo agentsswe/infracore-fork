@@ -34,6 +34,7 @@ func (r *seedClusterPortRepo) AllocatePort(
 
 	err := r.db.RunInTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable}, func(ctx context.Context, tx bun.Tx) error {
 		existing := new(domain.SeedClusterPortAllocation)
+
 		err := tx.NewSelect().
 			Model(existing).
 			Where("seed_cluster_uuid = ?", seedUUID).
@@ -43,6 +44,7 @@ func (r *seedClusterPortRepo) AllocatePort(
 			Scan(ctx)
 		if err == nil {
 			allocatedPort = existing.Port
+
 			return nil
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			r.logger.Error("Failed to check existing seed port allocation",

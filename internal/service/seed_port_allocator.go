@@ -54,6 +54,7 @@ func (a *SeedPortAllocator) AllocatePorts(ctx context.Context, seed *domain.Seed
 	}
 
 	var allocateErr error
+
 	allocated := []struct {
 		portType domain.SeedClusterPortType
 		port     int
@@ -158,12 +159,13 @@ func (a *SeedPortAllocator) ReleasePorts(ctx context.Context, seedUUID uuid.UUID
 		cluster.KonnectivityPort = 0
 		cluster.UpdatedAt = time.Now()
 
-		if err := a.clusterRepo.Update(ctx, cluster); err != nil {
+		updateErr := a.clusterRepo.Update(ctx, cluster)
+		if updateErr != nil {
 			a.logger.Warn("Failed to reset cluster ports during release",
 				zap.String("seed_uuid", seedUUID.String()),
 				zap.String("cluster_uuid", cluster.UUID.String()),
-				zap.Error(err))
-			combinedErr = errors.Join(combinedErr, err)
+				zap.Error(updateErr))
+			combinedErr = errors.Join(combinedErr, updateErr)
 		}
 	}
 

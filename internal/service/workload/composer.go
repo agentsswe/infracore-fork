@@ -2,7 +2,9 @@ package workload
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"math"
 
 	"github.com/infradohq/infracore/internal/domain"
 	cpv1 "github.com/k0sproject/k0smotron/api/controlplane/v1beta1"
@@ -34,6 +36,14 @@ type Composer struct {
 	config Config
 }
 
+var (
+	errClusterNil              = errors.New("cluster cannot be nil")
+	errClusterVersionMissing   = errors.New("cluster version must be loaded before composing workload resources")
+	errClusterPlanMissing      = errors.New("cluster plan must be loaded before composing workload resources")
+	errClusterPortsUnallocated = errors.New("cluster ports must be allocated before composing workload resources")
+	errClusterReplicaOverflow  = errors.New("cluster replicas exceed supported range")
+)
+
 // NewComposer returns a Composer with the provided configuration.
 func NewComposer(cfg Config) *Composer {
 	return &Composer{config: cfg}
@@ -42,20 +52,21 @@ func NewComposer(cfg Config) *Composer {
 // Compose generates the list of client objects that should be applied for the workload cluster.
 func (c *Composer) Compose(ctx context.Context, cluster *domain.Cluster) ([]client.Object, error) {
 	_ = ctx
+
 	if cluster == nil {
-		return nil, fmt.Errorf("cluster cannot be nil")
+		return nil, errClusterNil
 	}
 
 	if cluster.ClusterVersion == nil {
-		return nil, fmt.Errorf("cluster version must be loaded before composing workload resources")
+		return nil, errClusterVersionMissing
 	}
 
 	if cluster.Plan == nil {
-		return nil, fmt.Errorf("cluster plan must be loaded before composing workload resources")
+		return nil, errClusterPlanMissing
 	}
 
 	if cluster.APIPort <= 0 || cluster.KonnectivityPort <= 0 {
-		return nil, fmt.Errorf("cluster ports must be allocated before composing workload resources")
+		return nil, errClusterPortsUnallocated
 	}
 
 	namespace := cluster.Name
@@ -64,13 +75,21 @@ func (c *Composer) Compose(ctx context.Context, cluster *domain.Cluster) ([]clie
 
 	version := cluster.ClusterVersion.Name
 	externalAddress := fmt.Sprintf("%s.%s", cluster.UUID.String(), c.config.DomainSuffix)
-	serviceName := fmt.Sprintf("kmc-%s", cluster.UUID.String())
+	serviceName := "kmc-" + cluster.UUID.String()
+	apiIngressName := cluster.Name + "-api"
+	konnectivityIngressName := cluster.Name + "-konnectivity"
+
+	if replicas > math.MaxInt32 {
+		return nil, fmt.Errorf("%w: %d", errClusterReplicaOverflow, replicas)
+	}
+
+	replicaCount := int32(replicas)
 
 	clusterObj := c.buildClusterObject(cluster.Name, namespace, podCIDR)
-	controlPlane := c.buildControlPlaneObject(cluster.Name, namespace, replicas, version, externalAddress, cluster.APIPort, cluster.KonnectivityPort)
+	controlPlane := c.buildControlPlaneObject(cluster.Name, namespace, replicaCount, version, externalAddress, cluster.APIPort, cluster.KonnectivityPort)
 	remoteCluster := c.buildRemoteClusterObject(cluster.Name, namespace)
-	apiIngress := c.buildIngressRoute(namespace, fmt.Sprintf("%s-api", cluster.Name), externalAddress, serviceName, "k8s-api", c.config.APIIngressPort)
-	konnectivityIngress := c.buildIngressRoute(namespace, fmt.Sprintf("%s-konnectivity", cluster.Name), externalAddress, serviceName, "k8s-konnectivity", c.config.KonnectivityIngressPort)
+	apiIngress := c.buildIngressRoute(namespace, apiIngressName, externalAddress, serviceName, "k8s-api", c.config.APIIngressPort)
+	konnectivityIngress := c.buildIngressRoute(namespace, konnectivityIngressName, externalAddress, serviceName, "k8s-konnectivity", c.config.KonnectivityIngressPort)
 
 	return []client.Object{remoteCluster, controlPlane, clusterObj, apiIngress, konnectivityIngress}, nil
 }
@@ -111,7 +130,7 @@ func (c *Composer) buildClusterObject(name, namespace, podCIDR string) *clusterv
 	}
 }
 
-func (c *Composer) buildControlPlaneObject(name, namespace string, replicas uint32, version, externalAddress string, apiPort, konnectivityPort int) client.Object {
+func (c *Composer) buildControlPlaneObject(name, namespace string, replicas int32, version, externalAddress string, apiPort, konnectivityPort int) client.Object {
 	// Build k0s config as unstructured since it's a k0s-specific config
 	k0sConfig := &unstructured.Unstructured{
 		Object: map[string]interface{}{
@@ -141,7 +160,7 @@ func (c *Composer) buildControlPlaneObject(name, namespace string, replicas uint
 			Namespace: namespace,
 		},
 		Spec: kmapi.ClusterSpec{
-			Replicas: int32(replicas),
+			Replicas: replicas,
 			Version:  version,
 			Persistence: kmapi.PersistenceSpec{
 				Type: "emptyDir",

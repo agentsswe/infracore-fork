@@ -8,7 +8,6 @@ import (
 	"github.com/infradohq/infracore/internal/domain"
 	"github.com/infradohq/infracore/internal/service/workload"
 	"go.uber.org/zap"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // ClusterService orchestrates lifecycle operations for clusters, including
@@ -144,14 +143,24 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 	}
 
 	// Compose and apply workload CAPI resources for the new cluster.
-	if s.capiApplier != nil && s.workloadComposer != nil {
+	if s.capiApplier == nil || s.workloadComposer == nil {
+		s.logger.Debug("CAPI workload composer not fully configured, skipping application",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("cluster_name", cluster.Name))
+	} else {
 		workloadObjects, composeErr := s.workloadComposer.Compose(ctx, cluster)
-		if composeErr != nil {
+
+		switch {
+		case composeErr != nil:
 			s.logger.Error("Failed to compose workload CAPI resources",
 				zap.String("cluster_uuid", cluster.UUID.String()),
 				zap.String("cluster_name", cluster.Name),
 				zap.Error(composeErr))
-		} else if len(workloadObjects) > 0 {
+		case len(workloadObjects) == 0:
+			s.logger.Info("No workload CAPI resources generated for cluster",
+				zap.String("cluster_uuid", cluster.UUID.String()),
+				zap.String("cluster_name", cluster.Name))
+		default:
 			applyErr := s.capiApplier.ApplyCAPIResources(ctx, bestScore.SeedCluster.Slug, workloadObjects)
 			if applyErr != nil {
 				s.logger.Error("Failed to apply CAPI resources to seed cluster",
@@ -164,15 +173,7 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 					zap.String("seed_slug", bestScore.SeedCluster.Slug),
 					zap.Int("resource_count", len(workloadObjects)))
 			}
-		} else {
-			s.logger.Info("No workload CAPI resources generated for cluster",
-				zap.String("cluster_uuid", cluster.UUID.String()),
-				zap.String("cluster_name", cluster.Name))
 		}
-	} else {
-		s.logger.Debug("CAPI workload composer not fully configured, skipping application",
-			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.String("cluster_name", cluster.Name))
 	}
 
 	s.logger.Info("Cluster created and placed",
@@ -231,68 +232,19 @@ func (s *ClusterService) releaseSeedResources(ctx context.Context, seedUUID uuid
 	var combinedErr error
 
 	if cluster != nil {
-		if err := s.portAllocator.ReleasePorts(ctx, seedUUID, cluster); err != nil {
-			combinedErr = errors.Join(combinedErr, err)
+		releaseErr := s.portAllocator.ReleasePorts(ctx, seedUUID, cluster)
+		if releaseErr != nil {
+			combinedErr = errors.Join(combinedErr, releaseErr)
 		}
 
 		cpuReq, ramReq, _ := cluster.ResourceRequirements()
 		if cpuReq != 0 || ramReq != 0 {
-			if err := s.seedClusterRepo.DecrementAllocation(ctx, seedUUID, cpuReq, ramReq); err != nil {
-				combinedErr = errors.Join(combinedErr, err)
+			decrementErr := s.seedClusterRepo.DecrementAllocation(ctx, seedUUID, cpuReq, ramReq)
+			if decrementErr != nil {
+				combinedErr = errors.Join(combinedErr, decrementErr)
 			}
 		}
 	}
 
 	return combinedErr
-}
-
-// ApplyCAPIResourcesForCluster applies CAPI resources to the seed cluster for an existing cluster.
-// This method can be used to apply or update CAPI resources after cluster creation.
-func (s *ClusterService) ApplyCAPIResourcesForCluster(ctx context.Context, cluster *domain.Cluster, resources []client.Object) error {
-	// Check if CAPI applier is configured
-	if s.capiApplier == nil {
-		s.logger.Warn("CAPI applier not configured, cannot apply resources",
-			zap.String("cluster_uuid", cluster.UUID.String()))
-		return domain.ErrCAPIApplierNotConfigured
-	}
-
-	// Validate that the cluster is placed on a seed
-	if !cluster.IsPlaced() {
-		return domain.ErrSeedClusterNotFound
-	}
-
-	// Get the seed cluster to retrieve its slug
-	seed, err := s.seedClusterRepo.FindByUUID(ctx, cluster.SeedClusterUUID)
-	if err != nil {
-		s.logger.Error("Failed to find seed cluster for CAPI resource application",
-			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.String("seed_uuid", cluster.SeedClusterUUID.String()),
-			zap.Error(err))
-		return err
-	}
-
-	// Validate resources before applying
-	if err := s.capiApplier.ValidateResources(resources); err != nil {
-		s.logger.Error("CAPI resources validation failed",
-			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.Error(err))
-		return err
-	}
-
-	// Apply CAPI resources
-	err = s.capiApplier.ApplyCAPIResources(ctx, seed.Slug, resources)
-	if err != nil {
-		s.logger.Error("Failed to apply CAPI resources",
-			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.String("seed_slug", seed.Slug),
-			zap.Error(err))
-		return err
-	}
-
-	s.logger.Info("Successfully applied CAPI resources for cluster",
-		zap.String("cluster_uuid", cluster.UUID.String()),
-		zap.String("cluster_name", cluster.Name),
-		zap.String("seed_slug", seed.Slug))
-
-	return nil
 }

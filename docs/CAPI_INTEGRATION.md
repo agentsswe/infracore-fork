@@ -198,22 +198,6 @@ kubectl --kubeconfig=/path/to/seed-kubeconfig get ingressroutetcps.traefik.io -n
 
 ### ClusterService Methods
 
-#### `ApplyCAPIResourcesForCluster`
-Applies CAPI resources for an existing cluster.
-
-```go
-func (s *ClusterService) ApplyCAPIResourcesForCluster(
-    ctx context.Context,
-    cluster *domain.Cluster,
-    resources []client.Object,
-) error
-```
-
-**Usage:**
-```go
-err := clusterService.ApplyCAPIResourcesForCluster(ctx, cluster, objects)
-```
-
 #### `DeleteCAPIResourcesForCluster`
 Deletes CAPI resources from the seed cluster.
 
