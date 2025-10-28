@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 
 	"github.com/infradohq/infracore/internal/domain"
 	cpv1 "github.com/k0sproject/k0smotron/api/controlplane/v1beta1"
@@ -79,14 +78,8 @@ func (c *Composer) Compose(ctx context.Context, cluster *domain.Cluster) ([]clie
 	apiIngressName := cluster.Name + "-api"
 	konnectivityIngressName := cluster.Name + "-konnectivity"
 
-	if replicas > math.MaxInt32 {
-		return nil, fmt.Errorf("%w: %d", errClusterReplicaOverflow, replicas)
-	}
-
-	replicaCount := int32(replicas)
-
 	clusterObj := c.buildClusterObject(cluster.Name, namespace, podCIDR)
-	controlPlane := c.buildControlPlaneObject(cluster.Name, namespace, replicaCount, version, externalAddress, cluster.APIPort, cluster.KonnectivityPort)
+	controlPlane := c.buildControlPlaneObject(cluster.Name, namespace, replicas, version, externalAddress, cluster.APIPort, cluster.KonnectivityPort)
 	remoteCluster := c.buildRemoteClusterObject(cluster.Name, namespace)
 	apiIngress := c.buildIngressRoute(namespace, apiIngressName, externalAddress, serviceName, "k8s-api", c.config.APIIngressPort)
 	konnectivityIngress := c.buildIngressRoute(namespace, konnectivityIngressName, externalAddress, serviceName, "k8s-konnectivity", c.config.KonnectivityIngressPort)

@@ -18,7 +18,7 @@ type ClusterPlan struct {
 	CPU         uint64    `bun:"cpu,notnull,type:bigint"                              validate:"gte=0"`
 	RAM         uint64    `bun:"ram,notnull,type:bigint"                              validate:"gte=0"`
 	Storage     uint64    `bun:"storage,notnull,type:bigint"                          validate:"gte=0"`
-	Replicas    uint32    `bun:"replicas,notnull"                                     validate:"gte=0"`
+	Replicas    int32     `bun:"replicas,notnull"                                     validate:"gte=0"`
 	Price       float64   `bun:"price,notnull,type:numeric(10,2)"                     validate:"gte=0"`
 	CreatedAt   time.Time `bun:"created_at,notnull,default:now()"`
 	UpdatedAt   time.Time `bun:"updated_at,notnull,default:now()"`

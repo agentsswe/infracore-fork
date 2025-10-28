@@ -143,36 +143,30 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 	}
 
 	// Compose and apply workload CAPI resources for the new cluster.
-	if s.capiApplier == nil || s.workloadComposer == nil {
-		s.logger.Debug("CAPI workload composer not fully configured, skipping application",
+	workloadObjects, composeErr := s.workloadComposer.Compose(ctx, cluster)
+
+	switch {
+	case composeErr != nil:
+		s.logger.Error("Failed to compose workload CAPI resources",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.Error(composeErr))
+	case len(workloadObjects) == 0:
+		s.logger.Info("No workload CAPI resources generated for cluster",
 			zap.String("cluster_uuid", cluster.UUID.String()),
 			zap.String("cluster_name", cluster.Name))
-	} else {
-		workloadObjects, composeErr := s.workloadComposer.Compose(ctx, cluster)
-
-		switch {
-		case composeErr != nil:
-			s.logger.Error("Failed to compose workload CAPI resources",
-				zap.String("cluster_uuid", cluster.UUID.String()),
+	default:
+		applyErr := s.capiApplier.ApplyCAPIResources(ctx, bestScore.SeedCluster.Slug, workloadObjects)
+		if applyErr != nil {
+			s.logger.Error("Failed to apply CAPI resources to seed cluster",
 				zap.String("cluster_name", cluster.Name),
-				zap.Error(composeErr))
-		case len(workloadObjects) == 0:
-			s.logger.Info("No workload CAPI resources generated for cluster",
+				zap.String("seed_slug", bestScore.SeedCluster.Slug),
+				zap.Error(applyErr))
+		} else {
+			s.logger.Info("Successfully applied CAPI resources to seed cluster",
 				zap.String("cluster_uuid", cluster.UUID.String()),
-				zap.String("cluster_name", cluster.Name))
-		default:
-			applyErr := s.capiApplier.ApplyCAPIResources(ctx, bestScore.SeedCluster.Slug, workloadObjects)
-			if applyErr != nil {
-				s.logger.Error("Failed to apply CAPI resources to seed cluster",
-					zap.String("cluster_name", cluster.Name),
-					zap.String("seed_slug", bestScore.SeedCluster.Slug),
-					zap.Error(applyErr))
-			} else {
-				s.logger.Info("Successfully applied CAPI resources to seed cluster",
-					zap.String("cluster_uuid", cluster.UUID.String()),
-					zap.String("seed_slug", bestScore.SeedCluster.Slug),
-					zap.Int("resource_count", len(workloadObjects)))
-			}
+				zap.String("seed_slug", bestScore.SeedCluster.Slug),
+				zap.Int("resource_count", len(workloadObjects)))
 		}
 	}
 
