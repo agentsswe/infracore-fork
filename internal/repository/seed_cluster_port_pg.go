@@ -66,6 +66,13 @@ WITH candidate AS (
         WHERE seed_cluster_uuid = ?
           AND port = gs.port
     )
+    AND NOT EXISTS (
+        SELECT 1
+        FROM seed_cluster_port_allocations
+        WHERE seed_cluster_uuid = ?
+          AND port_type = ?
+          AND port = gs.port
+    )
     ORDER BY port
     LIMIT 1
 )
@@ -81,6 +88,8 @@ RETURNING port;
 			portStart,
 			portEnd,
 			seedUUID,
+			seedUUID,
+			portType,
 			seedUUID,
 			clusterUUID,
 			portType,
@@ -103,6 +112,10 @@ RETURNING port;
 	})
 	if err != nil {
 		return 0, err
+	}
+
+	if allocatedPort == 0 {
+		return 0, domain.ErrNoAvailablePorts
 	}
 
 	return allocatedPort, nil
