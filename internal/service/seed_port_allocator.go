@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/domain"
@@ -35,6 +34,10 @@ func (a *SeedPortAllocator) AllocatePorts(ctx context.Context, seed *domain.Seed
 	}
 
 	if cluster == nil {
+		return domain.ErrClusterNotFound
+	}
+
+	if cluster.UUID == uuid.Nil {
 		return domain.ErrClusterNotFound
 	}
 
@@ -98,28 +101,6 @@ func (a *SeedPortAllocator) AllocatePorts(ctx context.Context, seed *domain.Seed
 
 	cluster.APIPort = apiPort
 	cluster.KonnectivityPort = konnPort
-	cluster.UpdatedAt = time.Now()
-
-	err = a.clusterRepo.Update(ctx, cluster)
-	if err != nil {
-		a.logger.Error("Failed to persist allocated ports, releasing",
-			zap.String("seed_uuid", seed.UUID.String()),
-			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.Error(err))
-
-		for _, alloc := range allocated {
-			releaseErr := a.portRepo.ReleasePort(ctx, seed.UUID, cluster.UUID, alloc.portType)
-			if releaseErr != nil {
-				a.logger.Warn("Failed to release port after cluster update failure",
-					zap.String("seed_uuid", seed.UUID.String()),
-					zap.String("cluster_uuid", cluster.UUID.String()),
-					zap.String("port_type", string(alloc.portType)),
-					zap.Error(releaseErr))
-			}
-		}
-
-		return err
-	}
 
 	a.logger.Info("Allocated cluster ports",
 		zap.String("seed_uuid", seed.UUID.String()),
@@ -154,20 +135,8 @@ func (a *SeedPortAllocator) ReleasePorts(ctx context.Context, seedUUID uuid.UUID
 		}
 	}
 
-	if cluster.APIPort != 0 || cluster.KonnectivityPort != 0 {
-		cluster.APIPort = 0
-		cluster.KonnectivityPort = 0
-		cluster.UpdatedAt = time.Now()
-
-		updateErr := a.clusterRepo.Update(ctx, cluster)
-		if updateErr != nil {
-			a.logger.Warn("Failed to reset cluster ports during release",
-				zap.String("seed_uuid", seedUUID.String()),
-				zap.String("cluster_uuid", cluster.UUID.String()),
-				zap.Error(updateErr))
-			combinedErr = errors.Join(combinedErr, updateErr)
-		}
-	}
+	cluster.APIPort = 0
+	cluster.KonnectivityPort = 0
 
 	return combinedErr
 }

@@ -117,10 +117,15 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 
 	cluster.SeedClusterUUID = bestScore.SeedCluster.UUID
 
-	err = s.clusterRepo.Create(ctx, cluster)
+	if cluster.UUID == uuid.Nil {
+		cluster.UUID = uuid.New()
+	}
+
+	err = s.portAllocator.AllocatePorts(ctx, bestScore.SeedCluster, cluster)
 	if err != nil {
-		s.logger.Error("Failed to create cluster",
+		s.logger.Error("Failed to allocate ports for cluster prior to creation",
 			zap.String("cluster_name", cluster.Name),
+			zap.String("seed_uuid", bestScore.SeedCluster.UUID.String()),
 			zap.Error(err))
 
 		_ = s.releaseSeedResources(ctx, bestScore.SeedCluster.UUID, cluster)
@@ -128,16 +133,13 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		return nil, err
 	}
 
-	err = s.portAllocator.AllocatePorts(ctx, bestScore.SeedCluster, cluster)
+	err = s.clusterRepo.Create(ctx, cluster)
 	if err != nil {
-		s.logger.Error("Failed to allocate ports for cluster",
-			zap.String("cluster_uuid", cluster.UUID.String()),
+		s.logger.Error("Failed to create cluster",
 			zap.String("cluster_name", cluster.Name),
-			zap.String("seed_uuid", bestScore.SeedCluster.UUID.String()),
 			zap.Error(err))
 
 		_ = s.releaseSeedResources(ctx, bestScore.SeedCluster.UUID, cluster)
-		_ = s.clusterRepo.Delete(ctx, cluster.UUID)
 
 		return nil, err
 	}
