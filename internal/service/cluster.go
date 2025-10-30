@@ -128,9 +128,48 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 			zap.String("seed_uuid", bestScore.SeedCluster.UUID.String()),
 			zap.Error(err))
 
-		_ = s.releaseSeedResources(ctx, bestScore.SeedCluster.UUID, cluster)
+		releaseErr := s.releaseSeedResources(ctx, bestScore.SeedCluster.UUID, cluster)
+		if releaseErr != nil {
+			s.logger.Warn("Failed to release seed resources after port allocation failure",
+				zap.String("cluster_name", cluster.Name),
+				zap.String("seed_uuid", bestScore.SeedCluster.UUID.String()),
+				zap.Error(releaseErr))
+		}
 
 		return nil, err
+	}
+
+	// Compose and apply workload CAPI resources for the new cluster.
+	workloadObjects, err := s.workloadComposer.Compose(cluster)
+	if err != nil {
+		s.logger.Error("Failed to compose workload CAPI resources",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.Error(err))
+
+		releaseErr := s.releaseSeedResources(ctx, bestScore.SeedCluster.UUID, cluster)
+		if releaseErr != nil {
+			s.logger.Warn("Failed to release seed resources after workload composition failure",
+				zap.String("cluster_name", cluster.Name),
+				zap.String("seed_uuid", bestScore.SeedCluster.UUID.String()),
+				zap.Error(releaseErr))
+		}
+
+		return nil, err
+	} else if len(workloadObjects) == 0 {
+		s.logger.Info("No workload CAPI resources generated for cluster",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("cluster_name", cluster.Name))
+
+		releaseErr := s.releaseSeedResources(ctx, bestScore.SeedCluster.UUID, cluster)
+		if releaseErr != nil {
+			s.logger.Warn("Failed to release seed resources after empty workload composition",
+				zap.String("cluster_name", cluster.Name),
+				zap.String("seed_uuid", bestScore.SeedCluster.UUID.String()),
+				zap.Error(releaseErr))
+		}
+
+		return nil, domain.ErrNoWorkloadResources
 	}
 
 	err = s.clusterRepo.Create(ctx, cluster)
@@ -139,37 +178,23 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 			zap.String("cluster_name", cluster.Name),
 			zap.Error(err))
 
-		_ = s.releaseSeedResources(ctx, bestScore.SeedCluster.UUID, cluster)
+		releaseErr := s.releaseSeedResources(ctx, bestScore.SeedCluster.UUID, cluster)
+		if releaseErr != nil {
+			s.logger.Warn("Failed to release seed resources after cluster creation failure",
+				zap.String("cluster_name", cluster.Name),
+				zap.String("seed_uuid", bestScore.SeedCluster.UUID.String()),
+				zap.Error(releaseErr))
+		}
 
 		return nil, err
 	}
 
-	// Compose and apply workload CAPI resources for the new cluster.
-	workloadObjects, composeErr := s.workloadComposer.Compose(ctx, cluster)
-
-	switch {
-	case composeErr != nil:
-		s.logger.Error("Failed to compose workload CAPI resources",
-			zap.String("cluster_uuid", cluster.UUID.String()),
+	err = s.capiApplier.ApplyCAPIResources(ctx, bestScore.SeedCluster.Slug, workloadObjects)
+	if err != nil {
+		s.logger.Error("Failed to apply CAPI resources to seed cluster",
 			zap.String("cluster_name", cluster.Name),
-			zap.Error(composeErr))
-	case len(workloadObjects) == 0:
-		s.logger.Info("No workload CAPI resources generated for cluster",
-			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.String("cluster_name", cluster.Name))
-	default:
-		applyErr := s.capiApplier.ApplyCAPIResources(ctx, bestScore.SeedCluster.Slug, workloadObjects)
-		if applyErr != nil {
-			s.logger.Error("Failed to apply CAPI resources to seed cluster",
-				zap.String("cluster_name", cluster.Name),
-				zap.String("seed_slug", bestScore.SeedCluster.Slug),
-				zap.Error(applyErr))
-		} else {
-			s.logger.Info("Successfully applied CAPI resources to seed cluster",
-				zap.String("cluster_uuid", cluster.UUID.String()),
-				zap.String("seed_slug", bestScore.SeedCluster.Slug),
-				zap.Int("resource_count", len(workloadObjects)))
-		}
+			zap.String("seed_slug", bestScore.SeedCluster.Slug),
+			zap.Error(err))
 	}
 
 	s.logger.Info("Cluster created and placed",

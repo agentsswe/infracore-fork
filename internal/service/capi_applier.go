@@ -130,8 +130,12 @@ func (s *CAPIApplierService) applyResource(ctx context.Context, seedClient clien
 		return fmt.Errorf("%w: index %d", errResourceMissingName, index)
 	}
 
-	// Apply the resource using Server-Side Apply
-	// This will create the resource if it doesn't exist, or update it if it does
+	// Apply the resource using Server-Side Apply.
+	// `ForceOwnership` is used because infracore is intended to be the sole manager of these
+	// generated CAPI resources and we prefer reconcilers we don't control to fail fast if they
+	// attempt to mutate the same fields. If this assumption ever changes, consider making this
+	// flag configurable instead of hard-coded.
+	// This will create the resource if it doesn't exist, or update it if it does.
 	err := seedClient.Patch(ctx, copied, client.Apply, client.ForceOwnership, client.FieldOwner("infracore"))
 	if err != nil {
 		s.logger.Error("Failed to apply resource via Server-Side Apply",

@@ -1,7 +1,6 @@
 package workload
 
 import (
-	"context"
 	"errors"
 	"fmt"
 
@@ -40,7 +39,6 @@ var (
 	errClusterVersionMissing   = errors.New("cluster version must be loaded before composing workload resources")
 	errClusterPlanMissing      = errors.New("cluster plan must be loaded before composing workload resources")
 	errClusterPortsUnallocated = errors.New("cluster ports must be allocated before composing workload resources")
-	errClusterReplicaOverflow  = errors.New("cluster replicas exceed supported range")
 )
 
 // NewComposer returns a Composer with the provided configuration.
@@ -49,9 +47,7 @@ func NewComposer(cfg Config) *Composer {
 }
 
 // Compose generates the list of client objects that should be applied for the workload cluster.
-func (c *Composer) Compose(ctx context.Context, cluster *domain.Cluster) ([]client.Object, error) {
-	_ = ctx
-
+func (c *Composer) Compose(cluster *domain.Cluster) ([]client.Object, error) {
 	if cluster == nil {
 		return nil, errClusterNil
 	}

@@ -67,16 +67,17 @@ func AutoMigrate(ctx context.Context, db *bun.DB, logger *zap.Logger) error {
 	for _, idx := range indexes {
 		query := db.NewCreateIndex().
 			Model(idx.model).
-			Index(idx.name).
-			IfNotExists()
+			Index(idx.name)
+
+		for _, col := range idx.columns {
+			query.Column(col)
+		}
 
 		if idx.unique {
 			query.Unique()
 		}
 
-		for _, col := range idx.columns {
-			query.Column(col)
-		}
+		query.IfNotExists()
 
 		_, err := query.Exec(ctx)
 		if err != nil {

@@ -32,4 +32,5 @@ var (
 // CAPI errors.
 var (
 	ErrCAPIApplierNotConfigured = errors.New("CAPI applier not configured")
+	ErrNoWorkloadResources      = errors.New("no workload resources generated for cluster")
 )
