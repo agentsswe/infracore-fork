@@ -18,8 +18,6 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
-	bootstrapv1 "sigs.k8s.io/cluster-api/bootstrap/kubeadm/api/v1beta1"
-	controlplanev1 "sigs.k8s.io/cluster-api/controlplane/kubeadm/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -182,16 +180,6 @@ func (b *K8sClientBuilder) BuildDynamicClient(ctx context.Context, seedClusterSl
 	err = clusterv1.AddToScheme(scheme)
 	if err != nil {
 		return nil, fmt.Errorf("failed to register cluster api scheme: %w", err)
-	}
-
-	err = bootstrapv1.AddToScheme(scheme)
-	if err != nil {
-		return nil, fmt.Errorf("failed to register kubeadm bootstrap scheme: %w", err)
-	}
-
-	err = controlplanev1.AddToScheme(scheme)
-	if err != nil {
-		return nil, fmt.Errorf("failed to register kubeadm control plane scheme: %w", err)
 	}
 
 	err = cpv1.AddToScheme(scheme)
