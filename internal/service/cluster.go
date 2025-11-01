@@ -50,6 +50,10 @@ func NewClusterService(
 
 // CreateCluster persists a cluster and immediately places it on the best seed.
 func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Cluster, regionUUID *uuid.UUID) (*domain.Cluster, error) {
+	if cluster.UUID == uuid.Nil {
+		cluster.UUID = uuid.New()
+	}
+
 	version, err := s.clusterVersionRepo.FindByUUID(ctx, cluster.ClusterVersionUUID)
 	if err != nil {
 		if errors.Is(err, domain.ErrClusterVersionNotFound) {
@@ -116,10 +120,6 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 	}
 
 	cluster.SeedClusterUUID = bestScore.SeedCluster.UUID
-
-	if cluster.UUID == uuid.Nil {
-		cluster.UUID = uuid.New()
-	}
 
 	err = s.portAllocator.AllocatePorts(ctx, bestScore.SeedCluster, cluster)
 	if err != nil {
