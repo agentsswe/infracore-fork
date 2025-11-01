@@ -32,6 +32,7 @@ func NewServer(
 	cfg *config.Config,
 ) *Server {
 	gin.SetMode(gin.ReleaseMode)
+
 	r := gin.New()
 	r.Use(gin.Recovery())
 

@@ -1,7 +1,7 @@
 PROJECT_NAME := infracore
 PKG := "github.com/infradohq/$(PROJECT_NAME)"
 LINTER = golangci-lint
-LINTER_VERSION = 2.4.0
+LINTER_VERSION = 2.6.0
 CURRENT_LINTER_VERSION := $(shell golangci-lint version 2>/dev/null | awk '{ print $$4 }')
 
 BUILD_TIME := $(shell LANG=en_US date +"%F")
