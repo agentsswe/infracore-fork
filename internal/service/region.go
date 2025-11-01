@@ -53,14 +53,6 @@ func (s *RegionService) ResolveBySlug(ctx context.Context, slug string) (*domain
 		return nil, err
 	}
 
-	if !region.Enabled {
-		s.logger.Warn("Region is disabled",
-			zap.String("slug", region.Slug),
-			zap.String("uuid", region.UUID.String()))
-
-		return nil, domain.ErrRegionDisabled
-	}
-
 	s.logger.Debug("Region resolved successfully",
 		zap.String("slug", region.Slug),
 		zap.String("uuid", region.UUID.String()))

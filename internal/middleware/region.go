@@ -53,10 +53,6 @@ func RegionEnforcer(regionService *service.RegionService, logger *zap.Logger) gi
 				logger.Warn("Region enforcement failed: region not found",
 					zap.String("region", regionSlug))
 				c.JSON(http.StatusNotFound, gin.H{"error": "region not found"})
-			case errors.Is(err, domain.ErrRegionDisabled):
-				logger.Warn("Region enforcement failed: region disabled",
-					zap.String("region", regionSlug))
-				c.JSON(http.StatusForbidden, gin.H{"error": "region disabled"})
 			default:
 				logger.Error("Region enforcement failed: resolve error",
 					zap.String("region", regionSlug),
