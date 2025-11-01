@@ -60,7 +60,8 @@ func (c *Composer) Compose(cluster *domain.Cluster) ([]client.Object, error) {
 		return nil, errClusterPlanMissing
 	}
 
-	if cluster.APIPort <= 0 || cluster.KonnectivityPort <= 0 {
+	const maxPort = 65535
+	if cluster.APIPort < 1 || cluster.APIPort > maxPort || cluster.KonnectivityPort < 1 || cluster.KonnectivityPort > maxPort {
 		return nil, errClusterPortsUnallocated
 	}
 
