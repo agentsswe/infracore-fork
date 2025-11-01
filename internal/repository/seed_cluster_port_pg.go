@@ -73,7 +73,7 @@ WITH candidate AS (
 INSERT INTO seed_cluster_port_allocations (seed_cluster_uuid, cluster_uuid, port, port_type, allocated_at)
 SELECT ?, ?, port, ?, now()
 FROM candidate
-ON CONFLICT (seed_cluster_uuid, port) DO NOTHING
+ON CONFLICT (cluster_uuid, port_type) DO NOTHING
 RETURNING port;
 `
 
