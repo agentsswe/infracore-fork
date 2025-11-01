@@ -64,12 +64,6 @@ WITH candidate AS (
         SELECT 1
         FROM seed_cluster_port_allocations
         WHERE seed_cluster_uuid = ?
-          AND port = gs.port
-    )
-    AND NOT EXISTS (
-        SELECT 1
-        FROM seed_cluster_port_allocations
-        WHERE seed_cluster_uuid = ?
           AND port_type = ?
           AND port = gs.port
     )
@@ -87,7 +81,6 @@ RETURNING port;
 			rawSQL,
 			portStart,
 			portEnd,
-			seedUUID,
 			seedUUID,
 			portType,
 			seedUUID,
