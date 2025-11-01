@@ -124,17 +124,17 @@ func (c *Composer) buildClusterObject(name, namespace, podCIDR string) *clusterv
 func (c *Composer) buildControlPlaneObject(name, namespace string, replicas int32, version, externalAddress string, apiPort, konnectivityPort int) client.Object {
 	// Build k0s config as unstructured since it's a k0s-specific config
 	k0sConfig := &unstructured.Unstructured{
-		Object: map[string]interface{}{
+		Object: map[string]any{
 			"apiVersion": "k0s.k0sproject.io/v1beta1",
 			"kind":       "ClusterConfig",
-			"spec": map[string]interface{}{
-				"network": map[string]interface{}{
+			"spec": map[string]any{
+				"network": map[string]any{
 					"provider": "calico",
-					"calico": map[string]interface{}{
+					"calico": map[string]any{
 						"ipAutodetectionMethod": "interface=netmaker",
 					},
 				},
-				"telemetry": map[string]interface{}{
+				"telemetry": map[string]any{
 					"enabled": false,
 				},
 			},

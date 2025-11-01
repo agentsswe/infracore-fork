@@ -62,7 +62,6 @@ func (a *SeedPortAllocator) AllocatePorts(ctx context.Context, seed *domain.Seed
 		return err
 	}
 
-	var allocateErr error
 	allocated := []allocatedPort{
 		{domain.SeedClusterPortTypeAPI, apiPort},
 	}
@@ -73,13 +72,11 @@ func (a *SeedPortAllocator) AllocatePorts(ctx context.Context, seed *domain.Seed
 			zap.String("seed_uuid", seed.UUID.String()),
 			zap.String("cluster_uuid", cluster.UUID.String()),
 			zap.Error(err))
-
-		allocateErr = err
 	} else {
 		allocated = append(allocated, allocatedPort{domain.SeedClusterPortTypeKonnectivity, konnPort})
 	}
 
-	if allocateErr != nil {
+	if err != nil {
 		for _, alloc := range allocated {
 			if alloc.port == 0 {
 				continue
@@ -95,7 +92,7 @@ func (a *SeedPortAllocator) AllocatePorts(ctx context.Context, seed *domain.Seed
 			}
 		}
 
-		return allocateErr
+		return err
 	}
 
 	cluster.APIPort = apiPort

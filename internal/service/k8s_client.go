@@ -68,7 +68,8 @@ func NewK8sClientBuilder(
 // NewInClusterK8sClientBuilder creates a K8sClientBuilder using in-cluster configuration.
 // This should be used when the application is running inside a Kubernetes cluster.
 func NewInClusterK8sClientBuilder(seedNamespaceTemplate string, logger *zap.Logger) (*K8sClientBuilder, error) {
-	if err := validateSeedNamespaceTemplate(seedNamespaceTemplate); err != nil {
+	err := validateSeedNamespaceTemplate(seedNamespaceTemplate)
+	if err != nil {
 		logger.Error("Seed namespace template validation failed", zap.Error(err))
 
 		return nil, err
