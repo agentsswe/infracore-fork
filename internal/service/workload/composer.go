@@ -3,6 +3,7 @@ package workload
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/infradohq/infracore/internal/domain"
 	cpv1 "github.com/k0sproject/k0smotron/api/controlplane/v1beta1"
@@ -70,8 +71,8 @@ func (c *Composer) Compose(cluster *domain.Cluster) ([]client.Object, error) {
 	replicas := cluster.Plan.Replicas
 
 	version := cluster.ClusterVersion.Name
-	externalAddress := fmt.Sprintf("%s.%s", cluster.UUID.String(), c.config.DomainSuffix)
-	serviceName := "kmc-" + cluster.UUID.String()
+	externalAddress := fmt.Sprintf("%s.%s", strings.ToLower(cluster.UUID.String()), c.config.DomainSuffix)
+	serviceName := "kmc-" + cluster.Name + "-nodeport"
 	apiIngressName := cluster.Name + "-api"
 	konnectivityIngressName := cluster.Name + "-konnectivity"
 

@@ -12,7 +12,7 @@ type Cluster struct {
 	bun.BaseModel `bun:"table:clusters"`
 
 	UUID               uuid.UUID       `bun:"uuid,pk,type:uuid,default:gen_random_uuid(),nullzero"`
-	Name               string          `bun:"name,notnull"                                         validate:"required,max=255"`
+	Name               string          `bun:"name,notnull"                                         validate:"required,max=253,min=1,lowercase,dns1123subdomain"`
 	SeedClusterUUID    uuid.UUID       `bun:"seed_cluster_uuid,type:uuid,notnull"                  validate:"required"`
 	SeedCluster        *SeedCluster    `bun:"rel:belongs-to,join:seed_cluster_uuid=uuid"`
 	WorkspaceUUID      uuid.UUID       `bun:"workspace_uuid,type:uuid,notnull"                     validate:"required"`
