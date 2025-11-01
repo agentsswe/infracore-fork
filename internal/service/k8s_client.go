@@ -29,7 +29,6 @@ type K8sClientBuilder struct {
 
 var (
 	errSecretMissingKubeconfigKey         = errors.New("secret missing 'kubeconfig' key")
-	errSeedNamespaceTemplateNotConfigured = errors.New("seed namespace template must be configured")
 	errSeedNamespaceTemplatePlaceholder   = errors.New("seed namespace template must contain exactly one %s placeholder")
 	errSeedNamespaceTemplateEmpty         = errors.New("seed namespace template is empty")
 	errSeedNamespaceTemplateRenderedEmpty = errors.New("seed namespace template rendered empty namespace")
@@ -38,7 +37,7 @@ var (
 // validateSeedNamespaceTemplate validates that the template is non-empty and contains exactly one %s placeholder.
 func validateSeedNamespaceTemplate(template string) error {
 	if strings.TrimSpace(template) == "" {
-		return errSeedNamespaceTemplateNotConfigured
+		return errSeedNamespaceTemplateEmpty
 	}
 
 	if strings.Count(template, "%s") != 1 {
