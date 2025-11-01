@@ -9,6 +9,12 @@ import (
 	"go.uber.org/zap"
 )
 
+// allocatedPort tracks a port allocation for rollback purposes.
+type allocatedPort struct {
+	portType domain.SeedClusterPortType
+	port     int
+}
+
 // SeedPortAllocator manages per-seed port assignments for workload clusters.
 type SeedPortAllocator struct {
 	portRepo    domain.SeedClusterPortRepository
@@ -58,10 +64,7 @@ func (a *SeedPortAllocator) AllocatePorts(ctx context.Context, seed *domain.Seed
 
 	var allocateErr error
 
-	allocated := []struct {
-		portType domain.SeedClusterPortType
-		port     int
-	}{
+	allocated := []allocatedPort{
 		{domain.SeedClusterPortTypeAPI, apiPort},
 	}
 
@@ -74,10 +77,7 @@ func (a *SeedPortAllocator) AllocatePorts(ctx context.Context, seed *domain.Seed
 
 		allocateErr = err
 	} else {
-		allocated = append(allocated, struct {
-			portType domain.SeedClusterPortType
-			port     int
-		}{domain.SeedClusterPortTypeKonnectivity, konnPort})
+		allocated = append(allocated, allocatedPort{domain.SeedClusterPortTypeKonnectivity, konnPort})
 	}
 
 	if allocateErr != nil {
