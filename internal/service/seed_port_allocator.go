@@ -63,7 +63,6 @@ func (a *SeedPortAllocator) AllocatePorts(ctx context.Context, seed *domain.Seed
 	}
 
 	var allocateErr error
-
 	allocated := []allocatedPort{
 		{domain.SeedClusterPortTypeAPI, apiPort},
 	}
