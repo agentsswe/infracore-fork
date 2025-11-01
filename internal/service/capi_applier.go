@@ -16,6 +16,10 @@ type CAPIApplierService struct {
 	logger           *zap.Logger
 }
 
+const (
+	fieldOwnerName = "infracore-cluster-controller"
+)
+
 var (
 	errResourceNotClientObject = errors.New("resource does not implement client.Object")
 	errResourceMissingGVK      = errors.New("resource missing GroupVersionKind")
@@ -137,7 +141,7 @@ func (s *CAPIApplierService) applyResource(ctx context.Context, seedClient clien
 	// attempt to mutate the same fields. If this assumption ever changes, consider making this
 	// flag configurable instead of hard-coded.
 	// This will create the resource if it doesn't exist, or update it if it does.
-	err := seedClient.Patch(ctx, copied, client.Apply, client.ForceOwnership, client.FieldOwner("infracore"))
+	err := seedClient.Patch(ctx, copied, client.Apply, client.ForceOwnership, client.FieldOwner(fieldOwnerName))
 	if err != nil {
 		s.logger.Error("Failed to apply resource via Server-Side Apply",
 			zap.String("kind", kind),
