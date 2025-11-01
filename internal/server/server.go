@@ -47,7 +47,6 @@ func NewServer(
 	r.Use(requestid.New(requestid.WithHandler(func(c *gin.Context, requestID string) {
 		c.Set("request_id", requestID)
 	})))
-	r.Use(middleware.RegionEnforcer(regionService, logger))
 	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{
 		Formatter: func(param gin.LogFormatterParams) string {
 			requestID, ok := param.Keys["request_id"].(string)
@@ -70,25 +69,26 @@ func NewServer(
 
 	api := r.Group("/v1")
 	{
+		// Public routes (no middleware)
 		api.POST("/signup", authHandler.SignUp)
 		api.POST("/login", authHandler.Login)
 
+		// Protected routes (JWT only, no region enforcement)
 		protected := api.Group("", middleware.JWTAuth(cfg.JWT.Secret))
 		{
-			// Auth & User
 			protected.POST("/refresh-token", authHandler.RefreshToken)
 			protected.GET("/user", userHandler.GetSelf)
 
-			// Workspaces
-			protected.GET("/workspaces", workspaceHandler.ListWorkspaces)
-			protected.POST("/workspaces", workspaceHandler.CreateWorkspace)
-
-			// Regions
-			protected.GET("/regions", regionHandler.ListRegions)
-
-			protected.POST("/workspaces/:workspace_uuid/clusters", clusterHandler.CreateCluster)
-			protected.GET("/clusters/:uuid", clusterHandler.GetCluster)
-			protected.GET("/workspaces/:workspace_uuid/clusters", clusterHandler.ListClusters)
+			// Protected + Region-based routes (both middlewares)
+			protectedRegion := protected.Group("", middleware.RegionEnforcer(regionService, logger))
+			{
+				protectedRegion.GET("/workspaces", workspaceHandler.ListWorkspaces)
+				protectedRegion.POST("/workspaces", workspaceHandler.CreateWorkspace)
+				protectedRegion.GET("/regions", regionHandler.ListRegions)
+				protectedRegion.POST("/workspaces/:workspace_uuid/clusters", clusterHandler.CreateCluster)
+				protectedRegion.GET("/clusters/:uuid", clusterHandler.GetCluster)
+				protectedRegion.GET("/workspaces/:workspace_uuid/clusters", clusterHandler.ListClusters)
+			}
 		}
 	}
 
