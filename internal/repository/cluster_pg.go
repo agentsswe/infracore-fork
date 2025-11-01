@@ -35,7 +35,7 @@ func (r *clusterRepo) Create(ctx context.Context, cluster *domain.Cluster) error
 
 	_, err := r.db.NewInsert().
 		Model(cluster).
-		ExcludeColumn("UUID", "DeletedAt", "SeedCluster", "Workspace", "Plan", "ClusterVersion").
+		ExcludeColumn("uuid", "deleted_at", "seed_cluster", "workspace", "plan", "cluster_version").
 		Returning("uuid").
 		Exec(ctx)
 	if err != nil {
@@ -213,7 +213,7 @@ func (r *clusterRepo) Update(ctx context.Context, cluster *domain.Cluster) error
 
 	_, err := r.db.NewUpdate().
 		Model(cluster).
-		ExcludeColumn("UUID", "CreatedAt", "DeletedAt", "SeedCluster", "Workspace", "Plan", "ClusterVersion").
+		ExcludeColumn("uuid", "created_at", "deleted_at", "seed_cluster", "workspace", "plan", "cluster_version").
 		WherePK().
 		Exec(ctx)
 	if err != nil {

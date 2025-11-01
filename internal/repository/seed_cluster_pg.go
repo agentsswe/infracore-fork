@@ -35,7 +35,7 @@ func (r *seedClusterRepo) Create(ctx context.Context, seedCluster *domain.SeedCl
 
 	_, err := r.db.NewInsert().
 		Model(seedCluster).
-		ExcludeColumn("UUID", "Clusters", "Region").
+		ExcludeColumn("uuid", "clusters", "region").
 		Returning("uuid").
 		Exec(ctx)
 	if err != nil {
@@ -147,7 +147,6 @@ func (r *seedClusterRepo) FindBySlug(ctx context.Context, slug string) (*domain.
 		zap.String("uuid", seedCluster.UUID.String()),
 		zap.String("slug", slug))
 
-
 	return seedCluster, nil
 }
 
@@ -217,7 +216,6 @@ func (r *seedClusterRepo) ListActive(ctx context.Context, regionUUID *uuid.UUID)
 	r.logger.Info("Active seed clusters listed successfully",
 		zap.Int("count", len(seedClusters)))
 
-
 	return seedClusters, nil
 }
 
@@ -233,7 +231,7 @@ func (r *seedClusterRepo) Update(ctx context.Context, seedCluster *domain.SeedCl
 
 	_, err := r.db.NewUpdate().
 		Model(seedCluster).
-		ExcludeColumn("UUID", "CreatedAt", "Clusters", "Region").
+		ExcludeColumn("uuid", "created_at", "clusters", "region").
 		WherePK().
 		Exec(ctx)
 	if err != nil {
@@ -247,7 +245,6 @@ func (r *seedClusterRepo) Update(ctx context.Context, seedCluster *domain.SeedCl
 	r.logger.Info("Seed cluster updated successfully",
 		zap.String("uuid", seedCluster.UUID.String()),
 		zap.String("slug", seedCluster.Slug))
-
 
 	return nil
 }
@@ -278,7 +275,6 @@ func (r *seedClusterRepo) UpdateResources(ctx context.Context, seedUUID uuid.UUI
 
 	r.logger.Info("Seed cluster resources updated",
 		zap.String("uuid", seedUUID.String()))
-
 
 	return nil
 }
@@ -319,7 +315,6 @@ func (r *seedClusterRepo) IncrementAllocation(ctx context.Context, seedUUID uuid
 	r.logger.Info("Seed cluster allocation incremented",
 		zap.String("uuid", seedUUID.String()))
 
-
 	return nil
 }
 
@@ -349,7 +344,6 @@ func (r *seedClusterRepo) DecrementAllocation(ctx context.Context, seedUUID uuid
 
 	r.logger.Info("Seed cluster allocation decremented",
 		zap.String("uuid", seedUUID.String()))
-
 
 	return nil
 }

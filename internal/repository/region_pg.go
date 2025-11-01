@@ -37,7 +37,7 @@ func (r *regionRepo) Create(ctx context.Context, region *domain.Region) error {
 
 	_, err := r.db.NewInsert().
 		Model(region).
-		ExcludeColumn("UUID").
+		ExcludeColumn("uuid").
 		Returning("uuid").
 		Exec(ctx)
 	if err != nil {
@@ -169,7 +169,7 @@ func (r *regionRepo) Update(ctx context.Context, region *domain.Region) error {
 
 	_, err := r.db.NewUpdate().
 		Model(region).
-		ExcludeColumn("UUID", "CreatedAt").
+		ExcludeColumn("uuid", "created_at").
 		WherePK().
 		Exec(ctx)
 	if err != nil {

@@ -33,7 +33,7 @@ func (r *workspaceRepo) Create(ctx context.Context, workspace *domain.Workspace)
 
 	_, err := r.db.NewInsert().
 		Model(workspace).
-		ExcludeColumn("UUID").
+		ExcludeColumn("uuid").
 		Returning("uuid").
 		Exec(ctx)
 	if err != nil {
@@ -95,7 +95,7 @@ func (r *workspaceRepo) Update(ctx context.Context, workspace *domain.Workspace)
 
 	_, err := r.db.NewUpdate().
 		Model(workspace).
-		ExcludeColumn("UUID", "CreatedAt").
+		ExcludeColumn("uuid", "created_at").
 		WherePK().
 		Exec(ctx)
 	if err != nil {

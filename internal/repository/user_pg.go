@@ -34,7 +34,7 @@ func (r *userRepo) Create(ctx context.Context, user *domain.User) error {
 
 	_, err := r.db.NewInsert().
 		Model(user).
-		ExcludeColumn("UUID").
+		ExcludeColumn("uuid").
 		Returning("uuid").
 		Exec(ctx)
 	if err != nil {
@@ -287,7 +287,7 @@ func (r *userRepo) CreateRefreshToken(ctx context.Context, token *domain.Refresh
 
 	_, err := r.db.NewInsert().
 		Model(token).
-		ExcludeColumn("User").
+		ExcludeColumn("user").
 		Exec(ctx)
 	if err != nil {
 		r.logger.Error("Failed to create refresh token",
