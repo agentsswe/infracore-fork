@@ -35,6 +35,19 @@ var (
 	errSeedNamespaceTemplateRenderedEmpty = errors.New("seed namespace template rendered empty namespace")
 )
 
+// validateSeedNamespaceTemplate validates that the template is non-empty and contains exactly one %s placeholder.
+func validateSeedNamespaceTemplate(template string) error {
+	if strings.TrimSpace(template) == "" {
+		return errSeedNamespaceTemplateNotConfigured
+	}
+
+	if strings.Count(template, "%s") != 1 {
+		return fmt.Errorf("%w: template=%q", errSeedNamespaceTemplatePlaceholder, template)
+	}
+
+	return nil
+}
+
 // NewK8sClientBuilder creates a new K8sClientBuilder.
 // runtimeClient is the Kubernetes client for the cluster where this application runs.
 // seedNamespaceTemplate is the namespace template where seed cluster kubeconfig Secrets are stored.
@@ -53,16 +66,8 @@ func NewK8sClientBuilder(
 // NewInClusterK8sClientBuilder creates a K8sClientBuilder using in-cluster configuration.
 // This should be used when the application is running inside a Kubernetes cluster.
 func NewInClusterK8sClientBuilder(seedNamespaceTemplate string, logger *zap.Logger) (*K8sClientBuilder, error) {
-	if strings.TrimSpace(seedNamespaceTemplate) == "" {
-		err := errSeedNamespaceTemplateNotConfigured
-		logger.Error("Seed namespace template not configured", zap.Error(err))
-
-		return nil, err
-	}
-
-	if strings.Count(seedNamespaceTemplate, "%s") != 1 {
-		err := fmt.Errorf("%w: template=%q", errSeedNamespaceTemplatePlaceholder, seedNamespaceTemplate)
-		logger.Error("Seed namespace template invalid", zap.Error(err))
+	if err := validateSeedNamespaceTemplate(seedNamespaceTemplate); err != nil {
+		logger.Error("Seed namespace template validation failed", zap.Error(err))
 
 		return nil, err
 	}
@@ -222,20 +227,6 @@ func (b *K8sClientBuilder) VerifySecretExists(ctx context.Context, seedClusterSl
 }
 
 func (b *K8sClientBuilder) namespaceForSeed(seedClusterSlug string) (string, error) {
-	if b.seedNamespaceTemplate == "" {
-		err := fmt.Errorf("%w: seed cluster %s", errSeedNamespaceTemplateEmpty, seedClusterSlug)
-		b.logger.Error("Seed namespace template not configured", zap.String("seed_cluster_slug", seedClusterSlug), zap.Error(err))
-
-		return "", err
-	}
-
-	if strings.Count(b.seedNamespaceTemplate, "%s") != 1 {
-		err := fmt.Errorf("%w: template=%q", errSeedNamespaceTemplatePlaceholder, b.seedNamespaceTemplate)
-		b.logger.Error("Seed namespace template invalid", zap.String("seed_cluster_slug", seedClusterSlug), zap.Error(err))
-
-		return "", err
-	}
-
 	namespace := fmt.Sprintf(b.seedNamespaceTemplate, seedClusterSlug)
 	if strings.TrimSpace(namespace) == "" {
 		err := fmt.Errorf("%w: seed cluster %s", errSeedNamespaceTemplateRenderedEmpty, seedClusterSlug)
