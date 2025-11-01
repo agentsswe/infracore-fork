@@ -287,7 +287,6 @@ func (r *userRepo) CreateRefreshToken(ctx context.Context, token *domain.Refresh
 
 	_, err := r.db.NewInsert().
 		Model(token).
-		ExcludeColumn("user").
 		Exec(ctx)
 	if err != nil {
 		r.logger.Error("Failed to create refresh token",
