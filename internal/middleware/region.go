@@ -37,8 +37,8 @@ func RegionEnforcer(regionService *service.RegionService, logger *zap.Logger) gi
 			return
 		}
 
-		regionName := strings.ToLower(strings.TrimSpace(parts[0]))
-		if regionName == "" {
+		regionSlug := strings.ToLower(strings.TrimSpace(parts[0]))
+		if regionSlug == "" {
 			logger.Warn("Region enforcement failed: empty region segment", zap.String("host", host))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid region segment"})
 			c.Abort()
@@ -46,20 +46,20 @@ func RegionEnforcer(regionService *service.RegionService, logger *zap.Logger) gi
 			return
 		}
 
-		region, err := regionService.ResolveByName(c.Request.Context(), regionName)
+		region, err := regionService.ResolveBySlug(c.Request.Context(), regionSlug)
 		if err != nil {
 			switch {
 			case errors.Is(err, domain.ErrRegionNotFound):
 				logger.Warn("Region enforcement failed: region not found",
-					zap.String("region", regionName))
+					zap.String("region", regionSlug))
 				c.JSON(http.StatusNotFound, gin.H{"error": "region not found"})
 			case errors.Is(err, domain.ErrRegionDisabled):
 				logger.Warn("Region enforcement failed: region disabled",
-					zap.String("region", regionName))
+					zap.String("region", regionSlug))
 				c.JSON(http.StatusForbidden, gin.H{"error": "region disabled"})
 			default:
 				logger.Error("Region enforcement failed: resolve error",
-					zap.String("region", regionName),
+					zap.String("region", regionSlug),
 					zap.Error(err))
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to resolve region"})
 			}

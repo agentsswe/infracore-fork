@@ -119,28 +119,28 @@ func (r *regionRepo) FindByUUID(ctx context.Context, regionUUID uuid.UUID) (*dom
 	return region, nil
 }
 
-func (r *regionRepo) FindByName(ctx context.Context, name string) (*domain.Region, error) {
+func (r *regionRepo) FindBySlug(ctx context.Context, slug string) (*domain.Region, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
 	region := new(domain.Region)
 
-	r.logger.Debug("Finding region by name", zap.String("name", name))
+	r.logger.Debug("Finding region by slug", zap.String("slug", slug))
 
 	err := r.db.NewSelect().
 		Model(region).
-		Where("name = ?", name).
+		Where("slug = ?", slug).
 		Limit(1).
 		Scan(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
-		r.logger.Warn("Region not found", zap.String("name", name))
+		r.logger.Warn("Region not found", zap.String("slug", slug))
 
 		return nil, domain.ErrRegionNotFound
 	}
 
 	if err != nil {
 		r.logger.Error("Failed to find region",
-			zap.String("name", name),
+			zap.String("slug", slug),
 			zap.Error(err))
 
 		return nil, err
@@ -148,7 +148,7 @@ func (r *regionRepo) FindByName(ctx context.Context, name string) (*domain.Regio
 
 	r.logger.Info("Region found",
 		zap.String("uuid", region.UUID.String()),
-		zap.String("name", region.Name))
+		zap.String("slug", region.Slug))
 
 	return region, nil
 }

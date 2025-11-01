@@ -25,7 +25,7 @@ type RegionRepository interface {
 	Create(ctx context.Context, region *Region) error
 	Delete(ctx context.Context, uuid uuid.UUID) error
 	FindByUUID(ctx context.Context, uuid uuid.UUID) (*Region, error)
-	FindByName(ctx context.Context, name string) (*Region, error)
+	FindBySlug(ctx context.Context, slug string) (*Region, error)
 	List(ctx context.Context, limit, offset int, enabled *bool) ([]*Region, error)
 	Update(ctx context.Context, region *Region) error
 }

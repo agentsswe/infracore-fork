@@ -41,13 +41,13 @@ func (s *RegionService) ListRegions(ctx context.Context, limit, offset int, enab
 	return regions, nil
 }
 
-func (s *RegionService) ResolveByName(ctx context.Context, name string) (*domain.Region, error) {
-	s.logger.Debug("Resolving region by name", zap.String("name", name))
+func (s *RegionService) ResolveBySlug(ctx context.Context, slug string) (*domain.Region, error) {
+	s.logger.Debug("Resolving region by slug", zap.String("slug", slug))
 
-	region, err := s.regionRepo.FindByName(ctx, name)
+	region, err := s.regionRepo.FindBySlug(ctx, slug)
 	if err != nil {
-		s.logger.Warn("Failed to resolve region by name",
-			zap.String("name", name),
+		s.logger.Warn("Failed to resolve region by slug",
+			zap.String("slug", slug),
 			zap.Error(err))
 
 		return nil, err
@@ -55,14 +55,14 @@ func (s *RegionService) ResolveByName(ctx context.Context, name string) (*domain
 
 	if !region.Enabled {
 		s.logger.Warn("Region is disabled",
-			zap.String("name", region.Name),
+			zap.String("slug", region.Slug),
 			zap.String("uuid", region.UUID.String()))
 
 		return nil, domain.ErrRegionDisabled
 	}
 
 	s.logger.Debug("Region resolved successfully",
-		zap.String("name", region.Name),
+		zap.String("slug", region.Slug),
 		zap.String("uuid", region.UUID.String()))
 
 	return region, nil
