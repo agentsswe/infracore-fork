@@ -32,7 +32,7 @@ func (r *seedClusterPortRepo) AllocatePort(
 
 	var allocatedPort int
 
-	err := r.db.RunInTx(ctx, &sql.TxOptions{Isolation: sql.LevelSerializable}, func(ctx context.Context, tx bun.Tx) error {
+	err := r.db.RunInTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted}, func(ctx context.Context, tx bun.Tx) error {
 		existing := new(domain.SeedClusterPortAllocation)
 
 		err := tx.NewSelect().
@@ -58,17 +58,16 @@ func (r *seedClusterPortRepo) AllocatePort(
 
 		rawSQL := `
 WITH candidate AS (
-    SELECT port
+    SELECT gs.port
     FROM generate_series(?::int, ?::int) AS gs(port)
-    WHERE NOT EXISTS (
-        SELECT 1
-        FROM seed_cluster_port_allocations
-        WHERE seed_cluster_uuid = ?
-          AND port_type = ?
-          AND port = gs.port
-    )
-    ORDER BY port
+    LEFT JOIN seed_cluster_port_allocations scp
+      ON scp.seed_cluster_uuid = ?
+      AND scp.port_type = ?
+      AND scp.port = gs.port
+    WHERE scp.port IS NULL
+    ORDER BY gs.port
     LIMIT 1
+    FOR UPDATE SKIP LOCKED
 )
 INSERT INTO seed_cluster_port_allocations (seed_cluster_uuid, cluster_uuid, port, port_type, allocated_at)
 SELECT ?, ?, port, ?, now()
