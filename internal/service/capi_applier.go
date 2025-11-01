@@ -95,7 +95,8 @@ func (s *CAPIApplierService) ValidateResources(resources []client.Object) error 
 			return fmt.Errorf("%w: index %d", errResourceMissingName, i)
 		}
 
-		if gvk.Kind == "" || gvk.Version == "" || gvk.Group == "" {
+		// Group can be empty for core Kubernetes resources (e.g., Pods, Services)
+		if gvk.Kind == "" || gvk.Version == "" {
 			return fmt.Errorf("%w: index %d", errResourceIncompleteGVK, i)
 		}
 	}
