@@ -34,6 +34,7 @@ var (
 	errSeedNamespaceTemplatePlaceholder   = errors.New("seed namespace template must contain exactly one %s placeholder")
 	errSeedNamespaceTemplateEmpty         = errors.New("seed namespace template is empty")
 	errSeedNamespaceTemplateRenderedEmpty = errors.New("seed namespace template rendered empty namespace")
+	errSeedClusterSlugEmpty               = errors.New("seed cluster slug is empty")
 )
 
 // validateSeedNamespaceTemplate validates that the template is non-empty and contains exactly one %s placeholder.
@@ -238,6 +239,12 @@ func (b *K8sClientBuilder) VerifySecretExists(ctx context.Context, seedClusterSl
 }
 
 func (b *K8sClientBuilder) namespaceForSeed(seedClusterSlug string) (string, error) {
+	if strings.TrimSpace(seedClusterSlug) == "" {
+		b.logger.Error("Seed cluster slug is empty", zap.Error(errSeedClusterSlugEmpty))
+
+		return "", errSeedClusterSlugEmpty
+	}
+
 	namespace := fmt.Sprintf(b.seedNamespaceTemplate, seedClusterSlug)
 	if strings.TrimSpace(namespace) == "" {
 		err := fmt.Errorf("%w: seed cluster %s", errSeedNamespaceTemplateRenderedEmpty, seedClusterSlug)
