@@ -6,6 +6,10 @@ import (
 	"fmt"
 	"strings"
 
+	cpv1 "github.com/k0sproject/k0smotron/api/controlplane/v1beta1"
+	infrav1 "github.com/k0sproject/k0smotron/api/infrastructure/v1beta1"
+	kmapi "github.com/k0sproject/k0smotron/api/k0smotron.io/v1beta1"
+	traefikv1alpha1 "github.com/traefik/traefik/v3/pkg/provider/kubernetes/crd/traefikio/v1alpha1"
 	"go.uber.org/zap"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -188,6 +192,26 @@ func (b *K8sClientBuilder) BuildDynamicClient(ctx context.Context, seedClusterSl
 	err = controlplanev1.AddToScheme(scheme)
 	if err != nil {
 		return nil, fmt.Errorf("failed to register kubeadm control plane scheme: %w", err)
+	}
+
+	err = cpv1.AddToScheme(scheme)
+	if err != nil {
+		return nil, fmt.Errorf("failed to register k0smotron control plane scheme: %w", err)
+	}
+
+	err = infrav1.AddToScheme(scheme)
+	if err != nil {
+		return nil, fmt.Errorf("failed to register k0smotron infrastructure scheme: %w", err)
+	}
+
+	err = kmapi.AddToScheme(scheme)
+	if err != nil {
+		return nil, fmt.Errorf("failed to register k0smotron api scheme: %w", err)
+	}
+
+	err = traefikv1alpha1.AddToScheme(scheme)
+	if err != nil {
+		return nil, fmt.Errorf("failed to register traefik scheme: %w", err)
 	}
 
 	dynamicClient, err := client.New(config, client.Options{Scheme: scheme})
