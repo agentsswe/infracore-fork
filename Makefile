@@ -37,3 +37,7 @@ test:
 unused: dep
 	@echo ">> running check for unused/missing packages in go.mod"
 	@git diff --exit-code -- go.sum go.mod
+
+netmaker-client-gen:
+	@go install github.com/go-swagger/go-swagger/cmd/swagger@latest
+	@swagger generate client -f pkg/netmaker/swagger.yaml -A netmaker -t pkg/netmaker
