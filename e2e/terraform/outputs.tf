@@ -28,11 +28,6 @@ output "allowed_ips" {
   value       = local.allowed_ips
 }
 
-output "seed1_loadbalancer_ip" {
-  description = "LoadBalancer IP for seed1 cluster"
-  value       = try(kubernetes_service.seed1_loadbalancer.status[0].load_balancer[0].ingress[0].ip, "pending")
-}
-
 output "kubeconfig_infracore" {
   description = "Kubeconfig for infracore cluster"
   value       = scaleway_k8s_cluster.infracore.kubeconfig[0].config_file

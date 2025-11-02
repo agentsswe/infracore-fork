@@ -50,37 +50,3 @@ resource "helm_release" "seed1_traefik" {
 
   depends_on = [null_resource.wait_for_seed1]
 }
-
-# Create LoadBalancer service to expose seed1 cluster
-resource "kubernetes_service" "seed1_loadbalancer" {
-  provider = kubernetes.seed1
-
-  metadata {
-    name      = "seed1-lb"
-    namespace = "traefik"
-  }
-
-  spec {
-    type = "LoadBalancer"
-    
-    selector = {
-      "app.kubernetes.io/name" = "traefik"
-    }
-
-    port {
-      name        = "k8s-api"
-      port        = 30443
-      target_port = 30443
-      protocol    = "TCP"
-    }
-
-    port {
-      name        = "konnectivity"
-      port        = 30132
-      target_port = 30132
-      protocol    = "TCP"
-    }
-  }
-
-  depends_on = [helm_release.seed1_traefik]
-}
