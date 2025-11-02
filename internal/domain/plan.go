@@ -10,7 +10,7 @@ import (
 
 // ClusterPlan represents a predefined resource footprint for customer clusters.
 type ClusterPlan struct {
-	bun.BaseModel `bun:"table:plans"`
+	bun.BaseModel `bun:"table:cluster_plans"`
 
 	UUID        uuid.UUID `bun:"uuid,pk,type:uuid,default:gen_random_uuid(),nullzero"`
 	Name        string    `bun:"name,notnull"                                         validate:"required,max=255"`

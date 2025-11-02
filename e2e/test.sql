@@ -77,8 +77,7 @@ ON CONFLICT (name) DO UPDATE SET
     updated_at = NOW();
 
 -- Insert test cluster plans
--- Note: Run this only once or clear plans table first to avoid duplicates
-INSERT INTO plans (
+INSERT INTO cluster_plans (
     name,
     description,
     cpu,
@@ -90,13 +89,13 @@ INSERT INTO plans (
     updated_at
 ) 
 SELECT 'small', 'Small cluster for development and testing', 2000, 4096, 20480, 1, 50.00, NOW(), NOW()
-WHERE NOT EXISTS (SELECT 1 FROM plans WHERE name = 'small')
+WHERE NOT EXISTS (SELECT 1 FROM cluster_plans WHERE name = 'small')
 UNION ALL
 SELECT 'medium', 'Medium cluster for staging and small production workloads', 4000, 8192, 51200, 3, 150.00, NOW(), NOW()
-WHERE NOT EXISTS (SELECT 1 FROM plans WHERE name = 'medium')
+WHERE NOT EXISTS (SELECT 1 FROM cluster_plans WHERE name = 'medium')
 UNION ALL
 SELECT 'large', 'Large cluster for production workloads', 8000, 16384, 102400, 3, 300.00, NOW(), NOW()
-WHERE NOT EXISTS (SELECT 1 FROM plans WHERE name = 'large');
+WHERE NOT EXISTS (SELECT 1 FROM cluster_plans WHERE name = 'large');
 
 -- Verify the data
 SELECT 'Regions:' as info;
@@ -122,4 +121,4 @@ SELECT 'Cluster Versions:' as info;
 SELECT uuid, name, available FROM cluster_versions ORDER BY name;
 
 SELECT 'Cluster Plans:' as info;
-SELECT uuid, name, cpu, ram, storage, replicas, price FROM plans ORDER BY cpu;
+SELECT uuid, name, cpu, ram, storage, replicas, price FROM cluster_plans ORDER BY cpu;
