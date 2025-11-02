@@ -119,9 +119,9 @@ func (b *K8sClientBuilder) GetSeedClusterConfig(ctx context.Context, seedCluster
 		return nil, fmt.Errorf("failed to retrieve kubeconfig secret %s/%s: %w", namespace, secretName, err)
 	}
 
-	kubeconfigData, ok := secret.Data["kubeconfig"]
+	kubeconfigData, ok := secret.Data["value"]
 	if !ok {
-		b.logger.Error("Secret does not contain kubeconfig key",
+		b.logger.Error("Secret does not contain value key",
 			zap.String("secret_name", secretName),
 			zap.String("namespace", namespace))
 
