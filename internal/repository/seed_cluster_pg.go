@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -95,7 +96,7 @@ func (r *seedClusterRepo) FindByUUID(ctx context.Context, seedUUID uuid.UUID) (*
 		Where("uuid = ?", seedUUID).
 		Limit(1).
 		Scan(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, io.EOF) {
 		r.logger.Warn("Seed cluster not found", zap.String("uuid", seedUUID.String()))
 
 		return nil, domain.ErrSeedClusterNotFound
@@ -129,7 +130,7 @@ func (r *seedClusterRepo) FindBySlug(ctx context.Context, slug string) (*domain.
 		Where("slug = ?", slug).
 		Limit(1).
 		Scan(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, io.EOF) {
 		r.logger.Warn("Seed cluster not found", zap.String("slug", slug))
 
 		return nil, domain.ErrSeedClusterNotFound

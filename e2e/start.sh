@@ -81,9 +81,11 @@ minikube --profile infracore addons enable ingress
 # Start seed1 cluster
 minikube start --driver=docker -p seed1
 
-# Create namespace seed1 in infracore cluster
-# Delete namespace first to clean up all resources if it exists
+# Delete namespaces first to clean up all resources if they exist
+kubectl --context infracore delete namespace infracore --ignore-not-found=true
 kubectl --context infracore delete namespace seed-cluster-seed1 --ignore-not-found=true
+
+# Create namespace seed1 in infracore cluster
 kubectl --context infracore create namespace seed-cluster-seed1
 
 # Add seed1 kubeconfig to infracore cluster

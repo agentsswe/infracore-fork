@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,7 +40,7 @@ func (r *clusterPlanRepo) FindByUUID(ctx context.Context, id uuid.UUID) (*domain
 		Limit(1).
 		Scan(ctx)
 
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, io.EOF) {
 		r.logger.Warn("Cluster plan not found", zap.String("uuid", id.String()))
 
 		return nil, domain.ErrClusterPlanNotFound

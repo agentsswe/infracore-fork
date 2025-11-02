@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 
 	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/domain"
@@ -46,7 +47,7 @@ func (r *seedClusterPortRepo) AllocatePort(
 			allocatedPort = existing.Port
 
 			return nil
-		} else if !errors.Is(err, sql.ErrNoRows) {
+		} else if !errors.Is(err, sql.ErrNoRows) && !errors.Is(err, io.EOF) {
 			r.logger.Error("Failed to check existing seed port allocation",
 				zap.String("seed_uuid", seedUUID.String()),
 				zap.String("cluster_uuid", clusterUUID.String()),
@@ -98,7 +99,7 @@ RETURNING port;
 			return nil
 		}
 
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, io.EOF) {
 			return domain.ErrNoAvailablePorts
 		}
 

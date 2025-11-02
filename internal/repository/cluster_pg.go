@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -73,7 +74,7 @@ func (r *clusterRepo) FindByUUID(ctx context.Context, clusterUUID uuid.UUID) (*d
 		Limit(1).
 		Scan(ctx)
 
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, io.EOF) {
 		r.logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
 
 		return nil, domain.ErrClusterNotFound
@@ -184,7 +185,7 @@ func (r *clusterRepo) FindWorkspaceUUID(ctx context.Context, clusterUUID uuid.UU
 		Limit(1).
 		Scan(ctx, &workspaceUUID)
 
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, io.EOF) {
 		r.logger.Warn("Cluster not found while resolving workspace", zap.String("uuid", clusterUUID.String()))
 
 		return uuid.Nil, domain.ErrClusterNotFound

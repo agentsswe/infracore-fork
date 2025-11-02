@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -66,7 +67,7 @@ func (r *userRepo) FindByEmail(ctx context.Context, email string) (*domain.User,
 		Where("email = ?", email).
 		Limit(1).
 		Scan(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, io.EOF) {
 		r.logger.Warn("User not found", zap.String("email", email))
 
 		return nil, domain.ErrUserNotFound
@@ -101,7 +102,7 @@ func (r *userRepo) FindByUUID(ctx context.Context, userUUID uuid.UUID) (*domain.
 		Where("uuid = ?", userUUID).
 		Limit(1).
 		Scan(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, io.EOF) {
 		r.logger.Warn("User not found", zap.String("uuid", userUUID.String()))
 
 		return nil, domain.ErrUserNotFound
@@ -317,7 +318,7 @@ func (r *userRepo) FindRefreshToken(ctx context.Context, token string) (*domain.
 		Where("token = ?", token).
 		Limit(1).
 		Scan(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, io.EOF) {
 		r.logger.Warn("Refresh token not found", zap.String("token", token))
 
 		return nil, domain.ErrRefreshTokenNotFound

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -64,7 +65,7 @@ func (r *workspaceRepo) FindByUUID(ctx context.Context, workspaceUUID uuid.UUID)
 		Where("uuid = ?", workspaceUUID).
 		Limit(1).
 		Scan(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, io.EOF) {
 		r.logger.Warn("Workspace not found", zap.String("uuid", workspaceUUID.String()))
 
 		return nil, domain.ErrWorkspaceNotFound

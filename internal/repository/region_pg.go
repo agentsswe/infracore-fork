@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -98,7 +99,7 @@ func (r *regionRepo) FindByUUID(ctx context.Context, regionUUID uuid.UUID) (*dom
 		Where("uuid = ?", regionUUID).
 		Limit(1).
 		Scan(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, io.EOF) {
 		r.logger.Warn("Region not found", zap.String("uuid", regionUUID.String()))
 
 		return nil, domain.ErrRegionNotFound
@@ -132,7 +133,7 @@ func (r *regionRepo) FindBySlug(ctx context.Context, slug string) (*domain.Regio
 		Where("slug = ?", slug).
 		Limit(1).
 		Scan(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, io.EOF) {
 		r.logger.Warn("Region not found", zap.String("slug", slug))
 
 		return nil, domain.ErrRegionNotFound
