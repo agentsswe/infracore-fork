@@ -344,17 +344,25 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 		return
 	}
 
-	workspaceUUID, err := h.clusterRepo.FindWorkspaceUUID(c.Request.Context(), clusterUUID)
+	workspaceUUID, err := getUUIDParam(c, "workspace_uuid")
 	if err != nil {
-		if errors.Is(err, domain.ErrClusterNotFound) {
-			logger.Warn("Cluster not found while resolving workspace", zap.String("uuid", clusterUUID.String()))
-			c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
-
-			return
+		var paramErr *ParamError
+		if errors.As(err, &paramErr) {
+			switch {
+			case errors.Is(paramErr.Err, errParamMissing):
+				logger.Warn("Missing workspace UUID in path")
+				c.JSON(http.StatusBadRequest, gin.H{"error": "workspace_uuid required in path"})
+			case errors.Is(paramErr.Err, errParamInvalid):
+				logger.Warn("Invalid workspace UUID", zap.String("uuid", paramErr.Value))
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+			default:
+				logger.Error("Failed to resolve workspace UUID", zap.Error(err))
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+			}
+		} else {
+			logger.Error("Failed to resolve workspace UUID", zap.Error(err))
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
 		}
-
-		logger.Error("Failed to resolve cluster workspace", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 
 		return
 	}
