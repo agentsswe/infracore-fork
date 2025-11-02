@@ -33,11 +33,9 @@ func (r *clusterRepo) Create(ctx context.Context, cluster *domain.Cluster) error
 		zap.String("name", cluster.Name),
 		zap.String("workspace_uuid", cluster.WorkspaceUUID.String()))
 
-	excludeColumns := []string{"deleted_at", "seed_cluster", "workspace", "plan", "cluster_version"}
-
 	_, err := r.db.NewInsert().
 		Model(cluster).
-		ExcludeColumn(excludeColumns...).
+		ExcludeColumn("deleted_at").
 		Returning("uuid").
 		Exec(ctx)
 	if err != nil {
