@@ -1,7 +1,7 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/infradohq/infracore
+  repository: infracore
   tag: ""
   pullPolicy: IfNotPresent
 
@@ -14,13 +14,13 @@ service:
   port: 8080
 
 ingress:
-  enabled: false
-  className: ""
+  enabled: true
+  className: nginx
   annotations: {}
     # kubernetes.io/ingress.class: nginx
     # kubernetes.io/tls-acme: "true"
   hosts:
-    - host: api.infrado.com
+    - host: us-east-1.api.infrado.com
       paths:
         - path: /
           pathType: ImplementationSpecific
@@ -53,3 +53,25 @@ postgresql:
     persistence:
       enabled: true
       size: 8Gi
+
+config: |
+  server:
+    addr: ":8080"
+  cors:
+    allowOrigins:
+      - "*"
+  db:
+    dsn: "postgres://user:pass@localhost:5432/infracore?sslmode=disable"
+  jwt:
+    secret: "your-secret-key"
+    expiry: 24h
+    refreshExpiry: 168h # 7 days
+  kubernetes:
+    # Namespace template where seed cluster kubeconfig Secrets are stored.
+    # Use %s as a placeholder for the seed cluster slug.
+    seedNamespaceTemplate: "seed-cluster-%s"
+    workload:
+      domain_suffix: "cluster.infrado.cloud"
+      service_cidr: "10.128.0.0/12"
+      api_ingress_port: 30443
+      konnectivity_ingress_port: 30132

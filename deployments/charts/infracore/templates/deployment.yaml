@@ -18,6 +18,7 @@ spec:
       labels:
         {{- include "infracore.selectorLabels" . | nindent 8 }}
     spec:
+      serviceAccountName: {{ include "infracore.fullname" . }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -33,8 +34,16 @@ spec:
           env:
             - name: DB_DSN
               value: "postgres://{{ .Values.postgresql.auth.username }}:{{ .Values.postgresql.auth.password }}@{{ include "infracore.fullname" . }}-postgresql:5432/{{ .Values.postgresql.auth.database }}?sslmode=disable"
+          volumeMounts:
+            - name: config
+              mountPath: /config.yaml
+              subPath: config.yaml
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "infracore.fullname" . }}-config
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
