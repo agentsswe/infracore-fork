@@ -2,6 +2,22 @@
 
 set -ex
 
+# Parse arguments
+REBUILD_INFRACORE=false
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --rebuild-infracore)
+      REBUILD_INFRACORE=true
+      shift
+      ;;
+    *)
+      echo "Unknown option: $1"
+      echo "Usage: $0 [--rebuild-infracore]"
+      exit 1
+      ;;
+  esac
+done
+
 get_host_ip() {
   # Try Linux first
   local ip=$(ip route get 1.1.1.1 2>/dev/null | awk '/src/ {print $7; exit}')
@@ -17,12 +33,44 @@ get_host_ip() {
   fi
 }
 
+check_installed_tools() {
+  local tool=$1
+  if command -v "$tool" &> /dev/null; then
+    echo "$tool is already installed"
+    return 0
+  else
+    echo "Error: $tool is not installed. Please install $tool before running this script."
+    exit 1
+  fi
+}
+
 HOST_IP=$(get_host_ip)
 
 if [ -z "$HOST_IP" ]; then
   echo "Error: Could not determine host IP address"
   exit 1
 fi
+
+# Check required tools
+check_installed_tools helm
+check_installed_tools psql
+
+# If rebuild flag is set, only rebuild and exit
+if [ "$REBUILD_INFRACORE" = true ]; then
+  echo "Rebuilding infracore..."
+  eval $(minikube --profile infracore docker-env)
+  docker build -t infracore:latest ..
+  
+  echo "Deleting infracore pods (excluding postgresql)..."
+  kubectl --context infracore -n infracore delete pods --grace-period=0 --force $(kubectl --context infracore -n infracore get pods -o name | cut -d '/' -f2 | grep -v postgres)
+  
+  # Wait for infracore deployment to be ready again
+  kubectl --context infracore -n infracore wait --for=condition=available deployment/infracore --timeout=300s
+  
+  echo "Rebuild complete!"
+  exit 0
+fi
+
 
 # Start core cluster
 minikube start --driver=docker -p infracore
@@ -34,6 +82,8 @@ minikube --profile infracore addons enable ingress
 minikube start --driver=docker -p seed1
 
 # Create namespace seed1 in infracore cluster
+# Delete namespace first to clean up all resources if it exists
+kubectl --context infracore delete namespace seed-cluster-seed1 --ignore-not-found=true
 kubectl --context infracore create namespace seed-cluster-seed1
 
 # Add seed1 kubeconfig to infracore cluster
@@ -59,9 +109,10 @@ chmod +x ./out/clusterctl
 ./out/clusterctl init --kubeconfig-context seed1 --bootstrap k0sproject-k0smotron --control-plane k0sproject-k0smotron --infrastructure k0sproject-k0smotron
 
 # Deploy traefik in seed1 cluster
+kubectl --context seed1 delete namespace traefik --ignore-not-found=true
 helm install --kube-context seed1 -n traefik --create-namespace traefik oci://ghcr.io/traefik/helm/traefik -f traefik-values.yml
 
-# build infracore in minikube infracore cluster
+# build infracore in minikube infracore cluster (always on first run)
 eval $(minikube --profile infracore docker-env)
 docker build -t infracore:latest ..
 
