@@ -60,14 +60,16 @@ func (r *seedClusterPortRepo) AllocatePort(
 WITH candidate AS (
     SELECT gs.port
     FROM generate_series(?::int, ?::int) AS gs(port)
-    LEFT JOIN seed_cluster_port_allocations scp
-      ON scp.seed_cluster_uuid = ?
-      AND scp.port_type = ?
-      AND scp.port = gs.port
-    WHERE scp.port IS NULL
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM seed_cluster_port_allocations scp
+        WHERE scp.seed_cluster_uuid = ?
+          AND scp.port_type = ?
+          AND scp.port = gs.port
+        FOR UPDATE SKIP LOCKED
+    )
     ORDER BY gs.port
     LIMIT 1
-    FOR UPDATE SKIP LOCKED
 )
 INSERT INTO seed_cluster_port_allocations (seed_cluster_uuid, cluster_uuid, port, port_type, allocated_at)
 SELECT ?, ?, port, ?, now()
