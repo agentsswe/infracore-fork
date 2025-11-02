@@ -53,10 +53,6 @@ postgresql:
     persistence:
       enabled: true
       size: 8Gi
-    service:
-      type: NodePort
-      nodePorts:
-        postgresql: 30273
 
 config: |
   server:

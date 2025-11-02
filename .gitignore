@@ -12,4 +12,36 @@ __snapshot__/
 .debug/
 
 # e2e
-/e2e/out/
+/e2e/terraform/out/
+
+# Terraform files
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+terraform.tfvars
+*.tfvars
+!terraform.tfvars.example
+
+# Environment files
+.envrc
+.env
+
+# Crash log files
+crash.log
+crash.*.log
+
+# Override files
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# CLI configuration files
+.terraformrc
+terraform.rc
+
+# Kubeconfig files
+*.kubeconfig
+*.kubeconfig.yaml
+kubeconfig*
