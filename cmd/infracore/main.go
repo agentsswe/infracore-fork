@@ -27,10 +27,7 @@ func main() {
 	}
 
 	defer func() {
-		err := logger.Sync()
-		if err != nil {
-			log.Fatalf("Failed to sync logger: %v", err)
-		}
+		_ = logger.Sync() // Ignore sync errors on shutdown
 	}()
 
 	logger.Info(
@@ -38,11 +35,14 @@ func main() {
 		zap.String("version", Version),
 		zap.String("revision", Revision),
 		zap.String("build_date", BuildDate))
+	_ = logger.Sync() // Flush immediately to see startup logs
 
 	cfg, err := config.Load()
 	if err != nil {
 		logger.Fatal("Failed to load config", zap.Error(err))
 	}
+
+	logger.Info("Configuration loaded", zap.Any("config", cfg))
 
 	// Root context (not strictly needed anymore, but good if repos/services use it)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -53,10 +53,14 @@ func main() {
 		logger.Fatal("Failed to connect to DB", zap.Error(err))
 	}
 
+	logger.Info("Database connection established")
+
 	err = repository.AutoMigrate(ctx, db, logger)
 	if err != nil {
 		logger.Fatal("Failed to auto-migrate schema", zap.Error(err))
 	}
+
+	logger.Info("Database schema is up to date")
 
 	// Initialize repositories
 	userRepo := repository.NewUserRepository(db, logger)
