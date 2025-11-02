@@ -66,23 +66,37 @@ func (c *Composer) Compose(cluster *domain.Cluster) ([]client.Object, error) {
 		return nil, errClusterPortsUnallocated
 	}
 
-	namespace := cluster.Name
+	clusterUUIDLowerCase := strings.ToLower(cluster.UUID.String())
+	namespace := clusterUUIDLowerCase
 	podCIDR := cluster.NodeCIDR
 	replicas := cluster.Plan.Replicas
 
 	version := cluster.ClusterVersion.Name
-	externalAddress := fmt.Sprintf("%s.%s", strings.ToLower(cluster.UUID.String()), c.config.DomainSuffix)
+	externalAddress := fmt.Sprintf("%s.%s", clusterUUIDLowerCase, c.config.DomainSuffix)
 	serviceName := "kmc-" + cluster.Name + "-nodeport"
 	apiIngressName := cluster.Name + "-api"
 	konnectivityIngressName := cluster.Name + "-konnectivity"
 
+	namespaceObj := c.buildNamespaceObject(namespace)
 	clusterObj := c.buildClusterObject(cluster.Name, namespace, podCIDR)
 	controlPlane := c.buildControlPlaneObject(cluster.Name, namespace, replicas, version, externalAddress, cluster.APIPort, cluster.KonnectivityPort)
 	remoteCluster := c.buildRemoteClusterObject(cluster.Name, namespace)
 	apiIngress := c.buildIngressRoute(namespace, apiIngressName, externalAddress, serviceName, "k8s-api", c.config.APIIngressPort)
 	konnectivityIngress := c.buildIngressRoute(namespace, konnectivityIngressName, externalAddress, serviceName, "k8s-konnectivity", c.config.KonnectivityIngressPort)
 
-	return []client.Object{remoteCluster, controlPlane, clusterObj, apiIngress, konnectivityIngress}, nil
+	return []client.Object{namespaceObj, remoteCluster, controlPlane, clusterObj, apiIngress, konnectivityIngress}, nil
+}
+
+func (c *Composer) buildNamespaceObject(namespace string) *corev1.Namespace {
+	return &corev1.Namespace{
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "v1",
+			Kind:       "Namespace",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name: namespace,
+		},
+	}
 }
 
 func (c *Composer) buildClusterObject(name, namespace, podCIDR string) *clusterv1.Cluster {
