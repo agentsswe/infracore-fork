@@ -10,3 +10,6 @@ __snapshot__/
 */__snapshot__/
 # Helm debug/template output
 .debug/
+
+# e2e
+/e2e/out/

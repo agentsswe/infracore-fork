@@ -18,6 +18,8 @@ import (
 	"github.com/infradohq/infracore/internal/service"
 	"github.com/infradohq/infracore/internal/service/workload"
 	"go.uber.org/zap"
+	ctrl "sigs.k8s.io/controller-runtime"
+	ctrlzap "sigs.k8s.io/controller-runtime/pkg/log/zap"
 )
 
 func main() {
@@ -29,6 +31,12 @@ func main() {
 	defer func() {
 		_ = logger.Sync() // Ignore sync errors on shutdown
 	}()
+
+	// Set up controller-runtime logger to prevent "log.SetLogger(...) was never called" warning
+	// This uses a separate Zap logger instance compatible with logr interface
+	ctrl.SetLogger(ctrlzap.New(ctrlzap.UseFlagOptions(&ctrlzap.Options{
+		Development: false,
+	})))
 
 	logger.Info(
 		"Starting infracore",

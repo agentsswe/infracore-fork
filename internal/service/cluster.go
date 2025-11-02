@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/domain"
@@ -190,8 +191,14 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 	}
 
 	// Apply CAPI resources asynchronously
-	go func() {
-		err := s.capiApplier.ApplyCAPIResources(context.Background(), bestScore.SeedCluster.Slug, workloadObjects)
+	// Use context.Background() because this goroutine must continue after the request completes
+	capiCtx, cancel := context.WithTimeout(context.Background(), time.Minute)
+
+	//nolint:contextcheck // intentional: goroutine outlives request context
+	go func(ctx context.Context, cancel context.CancelFunc) {
+		defer cancel()
+
+		err := s.capiApplier.ApplyCAPIResources(ctx, bestScore.SeedCluster.Slug, workloadObjects)
 		if err != nil {
 			s.logger.Error("Failed to apply CAPI resources to seed cluster",
 				zap.String("cluster_name", cluster.Name),
@@ -202,7 +209,7 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 				zap.String("cluster_name", cluster.Name),
 				zap.String("seed_slug", bestScore.SeedCluster.Slug))
 		}
-	}()
+	}(capiCtx, cancel)
 
 	s.logger.Info("Cluster created and placed",
 		zap.String("cluster_uuid", cluster.UUID.String()),

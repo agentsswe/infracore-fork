@@ -1,0 +1,13 @@
+ports:
+  k8s-api:
+    port: 30443
+    expose:
+      default: true
+    exposedPort: 30443
+    protocol: TCP
+  konnectivity:
+    port: 30132
+    expose:
+      default: true
+    exposedPort: 30132
+    protocol: TCP
