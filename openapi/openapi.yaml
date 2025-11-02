@@ -275,6 +275,86 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v1/cluster-versions:
+    get:
+      tags:
+        - Cluster Versions
+      summary: List available Kubernetes versions for clusters
+      description: |
+        Returns a list of Kubernetes versions that can be used when creating
+        clusters. Can be filtered to show only available versions.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: available
+          schema:
+            type: boolean
+          description: Filter by availability status.
+      responses:
+        '200':
+          description: Cluster versions listed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterVersionListResponse'
+        '401':
+          description: Authorization failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /v1/plans:
+    get:
+      tags:
+        - Plans
+      summary: List available cluster plans
+      description: |
+        Returns a list of cluster plans (resource configurations) that can be
+        selected when creating clusters.
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 100
+          description: Maximum number of plans to return.
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Number of plans to skip before collecting results.
+      responses:
+        '200':
+          description: Cluster plans listed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterPlanListResponse'
+        '401':
+          description: Authorization failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/workspaces/{workspace_uuid}/clusters:
     parameters:
       - in: path
@@ -693,3 +773,90 @@ components:
             $ref: '#/components/schemas/Cluster'
       required:
         - clusters
+    ClusterVersion:
+      type: object
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        name:
+          type: string
+        available:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - uuid
+        - name
+        - available
+        - created_at
+        - updated_at
+    ClusterVersionListResponse:
+      type: object
+      properties:
+        cluster_versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterVersion'
+      required:
+        - cluster_versions
+    ClusterPlan:
+      type: object
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        cpu:
+          type: integer
+          format: int64
+          description: CPU in millicores
+        ram:
+          type: integer
+          format: int64
+          description: RAM in bytes
+        storage:
+          type: integer
+          format: int64
+          description: Storage in bytes
+        replicas:
+          type: integer
+          format: int32
+          description: Number of replicas
+        price:
+          type: number
+          format: double
+          description: Price per hour
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - uuid
+        - name
+        - cpu
+        - ram
+        - storage
+        - replicas
+        - price
+        - created_at
+        - updated_at
+    ClusterPlanListResponse:
+      type: object
+      properties:
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterPlan'
+      required:
+        - plans
