@@ -189,13 +189,20 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		return nil, err
 	}
 
-	err = s.capiApplier.ApplyCAPIResources(ctx, bestScore.SeedCluster.Slug, workloadObjects)
-	if err != nil {
-		s.logger.Error("Failed to apply CAPI resources to seed cluster",
-			zap.String("cluster_name", cluster.Name),
-			zap.String("seed_slug", bestScore.SeedCluster.Slug),
-			zap.Error(err))
-	}
+	// Apply CAPI resources asynchronously
+	go func() {
+		err := s.capiApplier.ApplyCAPIResources(context.Background(), bestScore.SeedCluster.Slug, workloadObjects)
+		if err != nil {
+			s.logger.Error("Failed to apply CAPI resources to seed cluster",
+				zap.String("cluster_name", cluster.Name),
+				zap.String("seed_slug", bestScore.SeedCluster.Slug),
+				zap.Error(err))
+		} else {
+			s.logger.Info("Successfully applied CAPI resources to seed cluster",
+				zap.String("cluster_name", cluster.Name),
+				zap.String("seed_slug", bestScore.SeedCluster.Slug))
+		}
+	}()
 
 	s.logger.Info("Cluster created and placed",
 		zap.String("cluster_uuid", cluster.UUID.String()),
