@@ -23,6 +23,7 @@ servers:
   - url: http://localhost:8080
     description: Local development
 paths:
+  # Authentication endpoints
   /v1/signup:
     post:
       tags:
@@ -133,6 +134,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  
+  # User endpoints
   /v1/user:
     get:
       tags:
@@ -159,6 +162,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  
+  # Workspace endpoints
   /v1/workspaces:
     get:
       tags:
@@ -224,6 +229,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  
+  # Region endpoints
   /v1/regions:
     get:
       tags:
@@ -275,10 +282,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /v1/cluster-versions:
+  
+  # Cluster endpoints
+  /v1/cluster/versions:
     get:
       tags:
-        - Cluster Versions
+        - Clusters
       summary: List available Kubernetes versions for clusters
       description: |
         Returns a list of Kubernetes versions that can be used when creating
@@ -310,10 +319,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /v1/plans:
+  /v1/cluster/plans:
     get:
       tags:
-        - Plans
+        - Clusters
       summary: List available cluster plans
       description: |
         Returns a list of cluster plans (resource configurations) that can be
