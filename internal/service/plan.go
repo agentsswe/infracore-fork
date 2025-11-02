@@ -25,6 +25,7 @@ func (s *PlanService) ListPlans(ctx context.Context, limit, offset int) ([]*doma
 	plans, err := s.planRepo.List(ctx, limit, offset)
 	if err != nil {
 		s.logger.Error("Failed to list cluster plans", zap.Error(err))
+
 		return nil, err
 	}
 

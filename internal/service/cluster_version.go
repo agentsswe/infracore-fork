@@ -30,6 +30,7 @@ func (s *ClusterVersionService) ListVersions(ctx context.Context, onlyAvailable 
 	versions, err := s.versionRepo.List(ctx, availableFilter)
 	if err != nil {
 		s.logger.Error("Failed to list cluster versions", zap.Error(err))
+
 		return nil, err
 	}
 
@@ -37,4 +38,3 @@ func (s *ClusterVersionService) ListVersions(ctx context.Context, onlyAvailable 
 
 	return versions, nil
 }
-
