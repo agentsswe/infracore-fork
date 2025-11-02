@@ -86,6 +86,8 @@ func main() {
 	workspaceService := service.NewWorkspaceService(workspaceRepo, userRepo, logger)
 	regionService := service.NewRegionService(regionRepo, logger)
 	userService := service.NewUserService(userRepo, logger)
+	planService := service.NewPlanService(clusterPlanRepo, logger)
+	clusterVersionService := service.NewClusterVersionService(clusterVersionRepo, logger)
 
 	// Initialize placement system components
 	placementScorer := service.NewPlacementScorer(logger)
@@ -115,8 +117,10 @@ func main() {
 	workspaceHandler := handler.NewWorkspaceHandler(workspaceService, logger)
 	regionHandler := handler.NewRegionHandler(regionService, logger)
 	clusterHandler := handler.NewClusterHandler(clusterRepo, clusterService, clusterPlanRepo, userRepo, logger)
+	planHandler := handler.NewPlanHandler(planService, logger)
+	clusterVersionHandler := handler.NewClusterVersionHandler(clusterVersionService, logger)
 
-	srv := server.NewServer(logger, authHandler, userHandler, workspaceHandler, regionHandler, clusterHandler, regionService, cfg)
+	srv := server.NewServer(logger, authHandler, userHandler, workspaceHandler, regionHandler, clusterHandler, planHandler, clusterVersionHandler, regionService, cfg)
 
 	// Start server in background
 	go func() {

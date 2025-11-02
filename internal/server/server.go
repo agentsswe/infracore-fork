@@ -28,6 +28,8 @@ func NewServer(
 	workspaceHandler *handler.WorkspaceHandler,
 	regionHandler *handler.RegionHandler,
 	clusterHandler *handler.ClusterHandler,
+	planHandler *handler.PlanHandler,
+	clusterVersionHandler *handler.ClusterVersionHandler,
 	regionService *service.RegionService,
 	cfg *config.Config,
 ) *Server {
@@ -86,6 +88,8 @@ func NewServer(
 				protectedRegion.GET("/workspaces", workspaceHandler.ListWorkspaces)
 				protectedRegion.POST("/workspaces", workspaceHandler.CreateWorkspace)
 				protectedRegion.GET("/regions", regionHandler.ListRegions)
+				protectedRegion.GET("/plans", planHandler.ListPlans)
+				protectedRegion.GET("/cluster-versions", clusterVersionHandler.ListVersions)
 				protectedRegion.POST("/workspaces/:workspace_uuid/clusters", clusterHandler.CreateCluster)
 				protectedRegion.GET("/workspaces/:workspace_uuid/clusters/:uuid", clusterHandler.GetCluster)
 				protectedRegion.GET("/workspaces/:workspace_uuid/clusters", clusterHandler.ListClusters)
