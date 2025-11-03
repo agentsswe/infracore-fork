@@ -26,12 +26,14 @@ This Terraform configuration sets up the complete E2E testing environment for In
 ## Quick Start
 
 ```bash
+# 0. Helm dependency update
+cd deployments/charts/infracore && helm dependency update
+
 # 1. Initialize Terraform
 terraform init
 
 # 2. Deploy
 terraform apply
-
 
 # 3. Use clusters
 export KUBECONFIG=../out/infracore-kubeconfig.yaml
