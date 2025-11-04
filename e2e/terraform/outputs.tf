@@ -46,6 +46,7 @@ output "test_user_credentials" {
     email    = var.test_user_email
     password = var.test_user_password
   }
+  sensitive = true
 }
 
 output "netmaker_info" {

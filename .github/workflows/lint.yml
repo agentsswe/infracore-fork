@@ -44,3 +44,24 @@ jobs:
 
     - name: Lint Helm chart
       run: helm lint deployments/charts/infracore
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Initialize Terraform
+        working-directory: ./e2e/terraform
+        run: terraform init
+
+      - name: Validate Terraform configuration
+        working-directory: ./e2e/terraform
+        run: terraform validate
+
+      - name: Format Terraform configuration
+        working-directory: ./e2e/terraform
+        run: terraform fmt -check
