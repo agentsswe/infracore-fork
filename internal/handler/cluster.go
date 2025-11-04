@@ -337,20 +337,106 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 	}
 
 	// Check if netmaker network has been created
-	netmakerNetworkCreated := false
-
-	if h.netmakerSvc != nil {
-		exists, err := h.netmakerSvc.NetworkExists(c.Request.Context(), cluster)
-		if err != nil {
-			logger.Warn("Failed to check netmaker network status",
-				zap.String("cluster_uuid", cluster.UUID.String()),
-				zap.Error(err))
-		} else {
-			netmakerNetworkCreated = exists
-		}
+	netmakerNetworkCreated, err := h.netmakerSvc.NetworkExists(c.Request.Context(), cluster)
+	if err != nil {
+		logger.Warn("Failed to check netmaker network status",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.Error(err))
 	}
 
 	c.JSON(http.StatusOK, h.formatClusterResponse(cluster, clusterPhase, netmakerNetworkCreated))
+}
+
+// DeleteCluster deletes a cluster by marking it for deletion in the database and starting async
+// operations to delete the namespace from the seed cluster and delete the Netmaker network.
+func (h *ClusterHandler) DeleteCluster(c *gin.Context) {
+	requestID := c.GetString("request_id")
+	logger := h.logger.With(zap.String("request_id", requestID))
+
+	region, err := getRegionFromContext(c)
+	if err != nil {
+		logger.Error("Failed to load region from context", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		return
+	}
+
+	logger = logger.With(zap.String("region_uuid", region.UUID.String()))
+
+	clusterUUID, err := getUUIDParam(c, "uuid")
+	if err != nil {
+		h.handleUUIDParamError(c, logger, err, "uuid")
+
+		return
+	}
+
+	logger.Debug("Processing delete cluster request",
+		zap.String("uuid", clusterUUID.String()))
+
+	userUUID, err := getUserUUIDFromContext(c)
+	if err != nil {
+		logger.Error("Failed to load user UUID from context", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		return
+	}
+
+	workspaceUUID, err := getUUIDParam(c, "workspace_uuid")
+	if err != nil {
+		h.handleUUIDParamError(c, logger, err, "workspace_uuid")
+
+		return
+	}
+
+	membershipErr := h.userRepo.EnsureWorkspaceMembership(c.Request.Context(), userUUID, workspaceUUID)
+	if membershipErr != nil {
+		if errors.Is(membershipErr, domain.ErrForbidden) {
+			logger.Warn("User does not have access to cluster",
+				zap.String("user_uuid", userUUID.String()),
+				zap.String("cluster_uuid", clusterUUID.String()))
+			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+
+			return
+		}
+
+		logger.Error("Failed to check user cluster access", zap.Error(membershipErr))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+
+		return
+	}
+
+	cluster, err := h.clusterRepo.FindByUUID(c.Request.Context(), clusterUUID)
+	if err != nil {
+		if errors.Is(err, domain.ErrClusterNotFound) {
+			logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
+			c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+
+			return
+		}
+
+		logger.Error("Failed to find cluster", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		return
+	}
+
+	err = h.clusterSvc.DeleteCluster(c.Request.Context(), cluster)
+	if err != nil {
+		logger.Error("Failed to delete cluster",
+			zap.String("cluster_uuid", clusterUUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		return
+	}
+
+	logger.Info("Cluster deletion initiated",
+		zap.String("cluster_uuid", clusterUUID.String()),
+		zap.String("cluster_name", cluster.Name),
+		zap.String("user_uuid", userUUID.String()))
+
+	c.JSON(http.StatusOK, gin.H{"message": "cluster marked for deletion"})
 }
 
 func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterPhase string, netmakerNetworkCreated bool) gin.H {

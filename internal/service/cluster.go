@@ -3,14 +3,21 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/domain"
 	"github.com/infradohq/infracore/internal/service/workload"
 	"go.uber.org/zap"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+var (
+	errSeedClusterSlugRequired = errors.New("seed cluster slug is required for namespace deletion")
 )
 
 // ClusterService orchestrates lifecycle operations for clusters, including
@@ -261,6 +268,119 @@ func (s *ClusterService) GetClusterPhase(ctx context.Context, seedClusterSlug st
 	}
 
 	return clusterCRD.Status.Phase, nil
+}
+
+// DeleteCluster soft-deletes a cluster by setting its deleted_at timestamp and starts async operations
+// to delete the cluster namespace from the seed cluster and delete the Netmaker network.
+func (s *ClusterService) DeleteCluster(ctx context.Context, cluster *domain.Cluster) error {
+	if cluster == nil {
+		return domain.ErrClusterNotFound
+	}
+
+	if cluster.UUID == uuid.Nil {
+		return domain.ErrClusterNotFound
+	}
+
+	// Soft delete the cluster in the database
+	err := s.clusterRepo.Delete(ctx, cluster.UUID)
+	if err != nil {
+		s.logger.Error("Failed to delete cluster from database",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.Error(err))
+
+		return err
+	}
+
+	// Release seed resources
+	releaseErr := s.releaseSeedResources(ctx, cluster.SeedClusterUUID, cluster)
+	if releaseErr != nil {
+		s.logger.Warn("Failed to release seed resources after cluster deletion",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("seed_uuid", cluster.SeedClusterUUID.String()),
+			zap.Error(releaseErr))
+	}
+
+	// Delete namespace from seed cluster asynchronously
+	if cluster.SeedClusterUUID != uuid.Nil && cluster.SeedCluster != nil {
+		deleteCtx, cancel := context.WithTimeout(context.Background(), time.Minute)
+
+		//nolint:contextcheck // intentional: goroutine outlives request context
+		go func(ctx context.Context, cancel context.CancelFunc) {
+			defer cancel()
+
+			err := s.deleteClusterNamespace(ctx, cluster)
+			if err != nil {
+				s.logger.Error("Failed to delete cluster namespace from seed",
+					zap.String("cluster_uuid", cluster.UUID.String()),
+					zap.String("cluster_name", cluster.Name),
+					zap.String("seed_slug", cluster.SeedCluster.Slug),
+					zap.Error(err))
+			} else {
+				s.logger.Info("Successfully deleted cluster namespace from seed",
+					zap.String("cluster_uuid", cluster.UUID.String()),
+					zap.String("cluster_name", cluster.Name),
+					zap.String("seed_slug", cluster.SeedCluster.Slug))
+			}
+		}(deleteCtx, cancel)
+	}
+
+	// Delete Netmaker network asynchronously
+	netmakerCtx, netmakerCancel := context.WithTimeout(context.Background(), time.Minute)
+
+	//nolint:contextcheck // intentional: goroutine outlives request context
+	go func(ctx context.Context, cancel context.CancelFunc) {
+		defer cancel()
+
+		err := s.netmakerService.DeleteNetwork(ctx, cluster)
+		if err != nil {
+			s.logger.Error("Failed to delete Netmaker network for cluster",
+				zap.String("cluster_uuid", cluster.UUID.String()),
+				zap.String("cluster_name", cluster.Name),
+				zap.Error(err))
+		} else {
+			s.logger.Info("Successfully deleted Netmaker network for cluster",
+				zap.String("cluster_uuid", cluster.UUID.String()),
+				zap.String("cluster_name", cluster.Name))
+		}
+	}(netmakerCtx, netmakerCancel)
+
+	s.logger.Info("Cluster marked for deletion",
+		zap.String("cluster_uuid", cluster.UUID.String()),
+		zap.String("cluster_name", cluster.Name),
+		zap.String("seed_uuid", cluster.SeedClusterUUID.String()))
+
+	return nil
+}
+
+// deleteClusterNamespace deletes the namespace for a cluster from the seed cluster, which will cascade delete
+// all resources (CAPI Cluster, MachineDeployments, Machines, etc.) within that namespace.
+func (s *ClusterService) deleteClusterNamespace(ctx context.Context, cluster *domain.Cluster) error {
+	if cluster.SeedCluster == nil || cluster.SeedCluster.Slug == "" {
+		return errSeedClusterSlugRequired
+	}
+
+	clientset, err := s.k8sClientBuilder.BuildClientset(ctx, cluster.SeedCluster.Slug)
+	if err != nil {
+		return fmt.Errorf("failed to build kubernetes clientset for seed cluster: %w", err)
+	}
+
+	// Delete the namespace - this cascades to delete all resources within it
+	err = clientset.CoreV1().Namespaces().Delete(ctx, cluster.UUID.String(), metav1.DeleteOptions{})
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			s.logger.Info("Cluster namespace already deleted or does not exist",
+				zap.String("namespace", cluster.UUID.String()),
+				zap.String("seed_slug", cluster.SeedCluster.Slug))
+
+			return nil
+		}
+
+		return fmt.Errorf("failed to delete namespace %s from seed cluster: %w", cluster.UUID.String(), err)
+	}
+
+	return nil
 }
 
 // resolveClusterVersionAndPlan resolves both cluster version and plan, handling errors appropriately.

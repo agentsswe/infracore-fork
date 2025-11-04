@@ -518,6 +518,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+        - Clusters
+      summary: Delete a cluster and all its resources
+      description: |
+        Marks a cluster for deletion and starts asynchronous operations to:
+        1. Delete the cluster namespace from the seed cluster (cascades deletion of all resources)
+        2. Delete the Netmaker network for the cluster
+        
+        The cluster is soft-deleted in the database with the deleted_at timestamp set.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Cluster marked for deletion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Invalid workspace or cluster identifier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authorization failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Cluster not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     BearerAuth:
