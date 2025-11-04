@@ -137,3 +137,41 @@ func (s *NetmakerService) DeleteNetwork(ctx context.Context, cluster *domain.Clu
 
 	return nil
 }
+
+// NetworkExists checks whether a network has been created in Netmaker for the given cluster.
+// Returns true if the network exists, false otherwise.
+func (s *NetmakerService) NetworkExists(ctx context.Context, cluster *domain.Cluster) (bool, error) {
+	if cluster == nil {
+		return false, errClusterNil
+	}
+
+	// Generate the same network ID as CreateNetwork
+	// Remove hyphens from UUID to fit within Netmaker's 32-char limit
+	networkID := strings.ReplaceAll(cluster.UUID.String(), "-", "")
+
+	params := networks.NewGetAPINetworksNetworknameParamsWithContext(ctx)
+	params.SetNetworkname(networkID)
+
+	_, err := s.client.Networks.GetAPINetworksNetworkname(params, nil)
+	if err != nil {
+		// Check if error is because network doesn't exist
+		errStr := err.Error()
+		if strings.Contains(errStr, "404") || strings.Contains(errStr, "no result found") {
+			s.logger.Debug("Netmaker network not found",
+				zap.String("cluster_uuid", cluster.UUID.String()),
+				zap.String("network_id", networkID))
+
+			return false, nil
+		}
+
+		s.logger.Error("Failed to check if Netmaker network exists",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("network_id", networkID),
+			zap.Error(err))
+
+		return false, fmt.Errorf("failed to check netmaker network existence: %w", err)
+	}
+
+	return true, nil
+}

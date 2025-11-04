@@ -9,6 +9,8 @@ import (
 	"github.com/infradohq/infracore/internal/domain"
 	"github.com/infradohq/infracore/internal/service/workload"
 	"go.uber.org/zap"
+	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // ClusterService orchestrates lifecycle operations for clusters, including
@@ -24,6 +26,7 @@ type ClusterService struct {
 	workloadComposer   *workload.Composer
 	netmakerService    *NetmakerService
 	cidrValidator      *CIDRValidator
+	k8sClientBuilder   *K8sClientBuilder
 	logger             *zap.Logger
 }
 
@@ -38,6 +41,7 @@ func NewClusterService(
 	workloadComposer *workload.Composer,
 	netmakerService *NetmakerService,
 	cidrValidator *CIDRValidator,
+	k8sClientBuilder *K8sClientBuilder,
 	logger *zap.Logger,
 ) *ClusterService {
 	return &ClusterService{
@@ -51,6 +55,7 @@ func NewClusterService(
 		workloadComposer:   workloadComposer,
 		netmakerService:    netmakerService,
 		cidrValidator:      cidrValidator,
+		k8sClientBuilder:   k8sClientBuilder,
 		logger:             logger,
 	}
 }
@@ -226,6 +231,36 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		zap.Float64("placement_score", bestScore.Score))
 
 	return cluster, nil
+}
+
+// GetClusterPhase retrieves the current phase of a cluster from its CAPI Cluster CRD on the seed cluster.
+// Returns the phase string or empty string if the cluster is not found or not yet created.
+func (s *ClusterService) GetClusterPhase(ctx context.Context, seedClusterSlug string, clusterNamespace string, clusterName string) (string, error) {
+	dynamicClient, err := s.k8sClientBuilder.BuildDynamicClient(ctx, seedClusterSlug)
+	if err != nil {
+		s.logger.Error("Failed to build dynamic client for seed cluster",
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return "", err
+	}
+
+	clusterCRD := &clusterv1.Cluster{}
+
+	err = dynamicClient.Get(ctx, client.ObjectKey{Name: clusterName, Namespace: clusterNamespace}, clusterCRD)
+	if err != nil {
+		if client.IgnoreNotFound(err) != nil {
+			s.logger.Warn("Cluster CRD not found on seed cluster",
+				zap.String("seed_cluster_slug", seedClusterSlug),
+				zap.String("cluster_name", clusterName),
+				zap.String("namespace", clusterNamespace),
+				zap.Error(err))
+		}
+
+		return "", err
+	}
+
+	return clusterCRD.Status.Phase, nil
 }
 
 // resolveClusterVersionAndPlan resolves both cluster version and plan, handling errors appropriately.

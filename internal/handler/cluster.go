@@ -18,6 +18,7 @@ type ClusterHandler struct {
 	clusterSvc      *service.ClusterService
 	clusterPlanRepo domain.ClusterPlanRepository
 	userRepo        domain.UserRepository
+	netmakerSvc     *service.NetmakerService
 	logger          *zap.Logger
 }
 
@@ -26,6 +27,7 @@ func NewClusterHandler(
 	clusterSvc *service.ClusterService,
 	clusterPlanRepo domain.ClusterPlanRepository,
 	userRepo domain.UserRepository,
+	netmakerSvc *service.NetmakerService,
 	logger *zap.Logger,
 ) *ClusterHandler {
 	return &ClusterHandler{
@@ -33,6 +35,7 @@ func NewClusterHandler(
 		clusterSvc:      clusterSvc,
 		clusterPlanRepo: clusterPlanRepo,
 		userRepo:        userRepo,
+		netmakerSvc:     netmakerSvc,
 		logger:          logger,
 	}
 }
@@ -135,7 +138,7 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 
 	response := make([]gin.H, 0, len(clusters))
 	for _, cluster := range clusters {
-		response = append(response, h.formatClusterResponse(cluster))
+		response = append(response, h.formatClusterResponse(cluster, "", false))
 	}
 
 	c.JSON(http.StatusOK, gin.H{"clusters": response})
@@ -247,7 +250,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 		zap.String("plan_uuid", createdCluster.PlanUUID.String()),
 		zap.String("user_uuid", userUUID.String()))
 
-	c.JSON(http.StatusCreated, h.formatClusterResponse(createdCluster))
+	c.JSON(http.StatusCreated, h.formatClusterResponse(createdCluster, "", false))
 }
 
 func (h *ClusterHandler) GetCluster(c *gin.Context) {
@@ -266,23 +269,7 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 
 	clusterUUID, err := getUUIDParam(c, "uuid")
 	if err != nil {
-		var paramErr *ParamError
-		if errors.As(err, &paramErr) {
-			switch {
-			case errors.Is(paramErr.Err, errParamMissing):
-				logger.Warn("Missing cluster UUID in path")
-				c.JSON(http.StatusBadRequest, gin.H{"error": "uuid required in path"})
-			case errors.Is(paramErr.Err, errParamInvalid):
-				logger.Warn("Invalid cluster UUID", zap.String("uuid", paramErr.Value))
-				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid uuid"})
-			default:
-				logger.Error("Failed to resolve cluster UUID", zap.Error(err))
-				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid uuid"})
-			}
-		} else {
-			logger.Error("Failed to resolve cluster UUID", zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid uuid"})
-		}
+		h.handleUUIDParamError(c, logger, err, "uuid")
 
 		return
 	}
@@ -300,23 +287,7 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 
 	workspaceUUID, err := getUUIDParam(c, "workspace_uuid")
 	if err != nil {
-		var paramErr *ParamError
-		if errors.As(err, &paramErr) {
-			switch {
-			case errors.Is(paramErr.Err, errParamMissing):
-				logger.Warn("Missing workspace UUID in path")
-				c.JSON(http.StatusBadRequest, gin.H{"error": "workspace_uuid required in path"})
-			case errors.Is(paramErr.Err, errParamInvalid):
-				logger.Warn("Invalid workspace UUID", zap.String("uuid", paramErr.Value))
-				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
-			default:
-				logger.Error("Failed to resolve workspace UUID", zap.Error(err))
-				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
-			}
-		} else {
-			logger.Error("Failed to resolve workspace UUID", zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
-		}
+		h.handleUUIDParamError(c, logger, err, "workspace_uuid")
 
 		return
 	}
@@ -351,20 +322,50 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, h.formatClusterResponse(cluster))
+	// Fetch cluster phase from seed cluster CRD
+	clusterPhase := ""
+
+	if cluster.SeedClusterUUID != uuid.Nil && cluster.SeedCluster != nil {
+		phase, err := h.clusterSvc.GetClusterPhase(c.Request.Context(), cluster.SeedCluster.Slug, cluster.UUID.String(), cluster.Name)
+		if err != nil {
+			logger.Warn("Failed to get cluster phase from seed",
+				zap.String("cluster_uuid", cluster.UUID.String()),
+				zap.Error(err))
+		} else {
+			clusterPhase = phase
+		}
+	}
+
+	// Check if netmaker network has been created
+	netmakerNetworkCreated := false
+
+	if h.netmakerSvc != nil {
+		exists, err := h.netmakerSvc.NetworkExists(c.Request.Context(), cluster)
+		if err != nil {
+			logger.Warn("Failed to check netmaker network status",
+				zap.String("cluster_uuid", cluster.UUID.String()),
+				zap.Error(err))
+		} else {
+			netmakerNetworkCreated = exists
+		}
+	}
+
+	c.JSON(http.StatusOK, h.formatClusterResponse(cluster, clusterPhase, netmakerNetworkCreated))
 }
 
-func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster) gin.H {
+func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterPhase string, netmakerNetworkCreated bool) gin.H {
 	response := gin.H{
-		"uuid":              cluster.UUID,
-		"name":              cluster.Name,
-		"seed_cluster_uuid": cluster.SeedClusterUUID,
-		"workspace_uuid":    cluster.WorkspaceUUID,
-		"version_uuid":      cluster.ClusterVersionUUID,
-		"node_cidr":         cluster.NodeCIDR,
-		"plan_uuid":         cluster.PlanUUID,
-		"created_at":        cluster.CreatedAt,
-		"updated_at":        cluster.UpdatedAt,
+		"uuid":                     cluster.UUID,
+		"name":                     cluster.Name,
+		"seed_cluster_uuid":        cluster.SeedClusterUUID,
+		"workspace_uuid":           cluster.WorkspaceUUID,
+		"version_uuid":             cluster.ClusterVersionUUID,
+		"node_cidr":                cluster.NodeCIDR,
+		"plan_uuid":                cluster.PlanUUID,
+		"created_at":               cluster.CreatedAt,
+		"updated_at":               cluster.UpdatedAt,
+		"cluster_phase":            clusterPhase,
+		"netmaker_network_created": netmakerNetworkCreated,
 	}
 
 	if cluster.Plan != nil {
@@ -377,6 +378,26 @@ func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster) gin.H {
 	}
 
 	return response
+}
+
+func (h *ClusterHandler) handleUUIDParamError(c *gin.Context, logger *zap.Logger, err error, paramName string) {
+	var paramErr *ParamError
+	if errors.As(err, &paramErr) {
+		switch {
+		case errors.Is(paramErr.Err, errParamMissing):
+			logger.Warn("Missing param in path", zap.String("param", paramName))
+			c.JSON(http.StatusBadRequest, gin.H{"error": paramName + " required in path"})
+		case errors.Is(paramErr.Err, errParamInvalid):
+			logger.Warn("Invalid param", zap.String("param", paramName), zap.String("value", paramErr.Value))
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid " + paramName})
+		default:
+			logger.Error("Failed to resolve param", zap.String("param", paramName), zap.Error(err))
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid " + paramName})
+		}
+	} else {
+		logger.Error("Failed to resolve param", zap.String("param", paramName), zap.Error(err))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid " + paramName})
+	}
 }
 
 func (h *ClusterHandler) decodeCreateClusterRequest(c *gin.Context, workspaceUUID uuid.UUID) (*domain.Cluster, error) {

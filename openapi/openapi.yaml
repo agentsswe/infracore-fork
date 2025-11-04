@@ -764,6 +764,13 @@ components:
         version_available:
           type: boolean
           nullable: true
+        cluster_phase:
+          type: string
+          description: Current phase of the cluster from CAPI Cluster CRD (e.g., "Provisioning", "Provisioned", "Deleting").
+          nullable: true
+        netmaker_network_created:
+          type: boolean
+          description: Whether the Netmaker network has been created for this cluster.
         created_at:
           type: string
           format: date-time
@@ -778,6 +785,7 @@ components:
         - version_uuid
         - node_cidr
         - plan_uuid
+        - netmaker_network_created
         - created_at
         - updated_at
     ClusterListResponse:

@@ -119,7 +119,7 @@ func main() {
 
 	logger.Info("Initialized CIDR validator", zap.Strings("allowed_cidrs", cidrValidator.AllowedCIDRs()))
 
-	clusterService := service.NewClusterService(clusterRepo, seedClusterRepo, clusterPlanRepo, clusterVersionRepo, portAllocator, placementScorer, capiApplier, workloadComposer, netmakerService, cidrValidator, logger)
+	clusterService := service.NewClusterService(clusterRepo, seedClusterRepo, clusterPlanRepo, clusterVersionRepo, portAllocator, placementScorer, capiApplier, workloadComposer, netmakerService, cidrValidator, k8sClientBuilder, logger)
 	logger.Info("Initialized CAPI workload components",
 		zap.String("seed_namespace_template", cfg.Kubernetes.SeedNamespaceTemplate))
 
@@ -128,7 +128,7 @@ func main() {
 	userHandler := handler.NewUserHandler(userService, logger)
 	workspaceHandler := handler.NewWorkspaceHandler(workspaceService, logger)
 	regionHandler := handler.NewRegionHandler(regionService, logger)
-	clusterHandler := handler.NewClusterHandler(clusterRepo, clusterService, clusterPlanRepo, userRepo, logger)
+	clusterHandler := handler.NewClusterHandler(clusterRepo, clusterService, clusterPlanRepo, userRepo, netmakerService, logger)
 	planHandler := handler.NewPlanHandler(planService, logger)
 	clusterVersionHandler := handler.NewClusterVersionHandler(clusterVersionService, logger)
 
