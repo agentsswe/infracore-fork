@@ -115,8 +115,8 @@ resource "null_resource" "create_registry_secret" {
   provider = null
 
   triggers = {
-    namespace = kubernetes_namespace.infracore.metadata[0].name
-    endpoint  = scaleway_registry_namespace.infracore.endpoint
+    namespace  = kubernetes_namespace.infracore.metadata[0].name
+    endpoint   = scaleway_registry_namespace.infracore.endpoint
     secret_key = var.secret_key
   }
 
