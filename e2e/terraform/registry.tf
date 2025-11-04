@@ -16,7 +16,7 @@ resource "null_resource" "build_and_push_image" {
   }
 
   provisioner "local-exec" {
-    command = <<-EOT
+    command     = <<-EOT
       set -e
       
       # Get registry endpoint
@@ -30,7 +30,7 @@ resource "null_resource" "build_and_push_image" {
       elif command -v scw &> /dev/null; then
         SCW_SECRET=$(scw config get secret-key 2>/dev/null || echo "")
       else
-        SCW_SECRET=""
+        SCW_SECRET="${var.secret_key}"
       fi
       
       if [ -z "$SCW_SECRET" ]; then

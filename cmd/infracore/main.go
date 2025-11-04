@@ -50,8 +50,6 @@ func main() {
 		logger.Fatal("Failed to load config", zap.Error(err))
 	}
 
-	logger.Info("Configuration loaded", zap.Any("config", cfg))
-
 	// Root context (not strictly needed anymore, but good if repos/services use it)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -107,7 +105,21 @@ func main() {
 	})
 	portAllocator := service.NewSeedPortAllocator(seedClusterPortRepo, clusterRepo, logger)
 
-	clusterService := service.NewClusterService(clusterRepo, seedClusterRepo, clusterPlanRepo, clusterVersionRepo, portAllocator, placementScorer, capiApplier, workloadComposer, logger)
+	// Initialize Netmaker service
+	netmakerService, err := service.NewNetmakerService(cfg, logger)
+	if err != nil {
+		logger.Fatal("Failed to initialize Netmaker service", zap.Error(err))
+	}
+
+	// Initialize CIDR validator
+	cidrValidator, err := service.NewCIDRValidator(cfg.Cluster.AllowedNodeCIDRs)
+	if err != nil {
+		logger.Fatal("Failed to initialize CIDR validator", zap.Error(err))
+	}
+
+	logger.Info("Initialized CIDR validator", zap.Strings("allowed_cidrs", cidrValidator.AllowedCIDRs()))
+
+	clusterService := service.NewClusterService(clusterRepo, seedClusterRepo, clusterPlanRepo, clusterVersionRepo, portAllocator, placementScorer, capiApplier, workloadComposer, netmakerService, cidrValidator, logger)
 	logger.Info("Initialized CAPI workload components",
 		zap.String("seed_namespace_template", cfg.Kubernetes.SeedNamespaceTemplate))
 

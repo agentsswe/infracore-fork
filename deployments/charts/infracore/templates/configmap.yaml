@@ -6,4 +6,4 @@ metadata:
     {{- include "infracore.labels" . | nindent 4 }}
 data:
   config.yaml: |
-{{ .Values.config | indent 4 }}
+{{ .Values.config | toYaml | indent 4 }}

@@ -19,6 +19,7 @@ var (
 	ErrNoAvailablePorts          = errors.New("no ports available in range")
 	ErrUnknownPortType           = errors.New("unknown port type")
 	ErrInvalidPortRange          = errors.New("invalid port range")
+	ErrInvalidNodeCIDR           = errors.New("node CIDR not within allowed ranges")
 )
 
 // Placement errors.

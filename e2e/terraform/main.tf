@@ -1,6 +1,6 @@
 terraform {
   required_version = ">= 1.0"
-  
+
   required_providers {
     scaleway = {
       source  = "scaleway/scaleway"
@@ -12,7 +12,7 @@ terraform {
     }
     helm = {
       source  = "hashicorp/helm"
-      version = "~> 2.0"
+      version = "~> 3.0"
     }
     null = {
       source  = "hashicorp/null"
@@ -38,9 +38,29 @@ locals {
   resource_prefix = var.resource_prefix != null ? var.resource_prefix : "${random_id.prefix.hex}"
 }
 
+variable "access_key" {
+  type      = string
+  sensitive = true
+}
+variable "secret_key" {
+  type      = string
+  sensitive = true
+}
+variable "organization_id" {
+  type      = string
+  sensitive = true
+}
+variable "project_id" {
+  type      = string
+  sensitive = true
+}
 provider "scaleway" {
-  zone   = var.zone
-  region = var.region
+  access_key      = var.access_key
+  secret_key      = var.secret_key
+  organization_id = var.organization_id
+  project_id      = var.project_id
+  zone            = var.zone
+  region          = var.region
 }
 
 # Provider for infracore cluster
@@ -53,7 +73,7 @@ provider "kubernetes" {
 
 provider "helm" {
   alias = "infracore"
-  kubernetes {
+  kubernetes = {
     host                   = scaleway_k8s_cluster.infracore.kubeconfig[0].host
     token                  = scaleway_k8s_cluster.infracore.kubeconfig[0].token
     cluster_ca_certificate = base64decode(scaleway_k8s_cluster.infracore.kubeconfig[0].cluster_ca_certificate)
@@ -70,7 +90,7 @@ provider "kubernetes" {
 
 provider "helm" {
   alias = "seed1"
-  kubernetes {
+  kubernetes = {
     host                   = scaleway_k8s_cluster.seed1.kubeconfig[0].host
     token                  = scaleway_k8s_cluster.seed1.kubeconfig[0].token
     cluster_ca_certificate = base64decode(scaleway_k8s_cluster.seed1.kubeconfig[0].cluster_ca_certificate)

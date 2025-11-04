@@ -3,7 +3,7 @@ resource "null_resource" "install_clusterctl" {
   depends_on = [null_resource.wait_for_seed1]
 
   provisioner "local-exec" {
-    command = <<-EOT
+    command     = <<-EOT
       #!/bin/bash
       set -e
       
@@ -42,11 +42,18 @@ resource "helm_release" "seed1_traefik" {
   repository = "oci://ghcr.io/traefik/helm"
   chart      = "traefik"
   namespace  = "traefik"
-  version    = "33.2.0"
+  version    = "37.2.0"
 
   create_namespace = true
 
-  values = [file("${path.module}/../traefik-values.yml")]
+  values = [
+    file("${path.module}/../traefik-values.yml"),
+    var.allowed_ips != null ? yamlencode({
+      service = {
+        loadBalancerSourceRanges = var.allowed_ips
+      }
+    }) : yamlencode({})
+  ]
 
   depends_on = [null_resource.wait_for_seed1]
 }

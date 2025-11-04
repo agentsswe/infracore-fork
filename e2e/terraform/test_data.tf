@@ -3,7 +3,7 @@ resource "null_resource" "apply_test_data" {
   depends_on = [null_resource.wait_for_infracore_deployment]
 
   provisioner "local-exec" {
-    command = <<-EOT
+    command     = <<-EOT
       #!/bin/bash
       set -e
       
@@ -32,7 +32,7 @@ resource "null_resource" "create_test_user" {
   depends_on = [null_resource.apply_test_data]
 
   provisioner "local-exec" {
-    command = <<-EOT
+    command     = <<-EOT
       #!/bin/bash
       set -e
       

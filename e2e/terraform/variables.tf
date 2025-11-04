@@ -31,7 +31,7 @@ variable "seed1_cluster_name" {
 variable "k8s_version" {
   description = "Kubernetes version"
   type        = string
-  default     = "1.33.4"
+  default     = "1.34.1"
 }
 
 variable "infracore_node_type" {
@@ -101,4 +101,22 @@ variable "allowed_ips" {
   description = "List of IP addresses allowed to access the nginx load balancer (in CIDR format, e.g., ['1.2.3.4/32', '5.6.7.8/32']). If not set, will automatically detect your current IP."
   type        = list(string)
   default     = null
+}
+
+variable "netmaker_base_domain" {
+  description = "Base domain for Netmaker installation (e.g., vpn.infrado.cloud)"
+  type        = string
+  default     = "vpn.infrado.cloud"
+}
+
+variable "netmaker_version" {
+  description = "Netmaker Helm chart version"
+  type        = string
+  default     = "1.1.2"
+}
+
+variable "netmaker_letsencrypt_email" {
+  description = "Email address for Let's Encrypt certificate notifications"
+  type        = string
+  default     = "seena@infrado.com"
 }

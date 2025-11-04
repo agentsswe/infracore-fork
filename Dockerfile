@@ -1,13 +1,21 @@
-FROM golang:1.25 AS builder
+FROM golang:1.25-alpine AS builder
 
 WORKDIR /infracore
 
-COPY go.mod go.sum ./
-RUN go mod download
+RUN apk add --no-cache make git
 
+# Cache Go modules
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download
+
+# Copy source code
 COPY . .
 
-RUN CGO_ENABLED=0 make build
+# Build with cache mounts for faster builds
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    make build
 
 FROM alpine:latest
 

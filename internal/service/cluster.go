@@ -22,6 +22,8 @@ type ClusterService struct {
 	scorer             *PlacementScorer
 	capiApplier        *CAPIApplierService
 	workloadComposer   *workload.Composer
+	netmakerService    *NetmakerService
+	cidrValidator      *CIDRValidator
 	logger             *zap.Logger
 }
 
@@ -34,6 +36,8 @@ func NewClusterService(
 	scorer *PlacementScorer,
 	capiApplier *CAPIApplierService,
 	workloadComposer *workload.Composer,
+	netmakerService *NetmakerService,
+	cidrValidator *CIDRValidator,
 	logger *zap.Logger,
 ) *ClusterService {
 	return &ClusterService{
@@ -45,6 +49,8 @@ func NewClusterService(
 		scorer:             scorer,
 		capiApplier:        capiApplier,
 		workloadComposer:   workloadComposer,
+		netmakerService:    netmakerService,
+		cidrValidator:      cidrValidator,
 		logger:             logger,
 	}
 }
@@ -55,49 +61,26 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		cluster.UUID = uuid.New()
 	}
 
-	version, err := s.clusterVersionRepo.FindByUUID(ctx, cluster.ClusterVersionUUID)
+	// Validate node CIDR is within allowed ranges
+	err := s.cidrValidator.Validate(cluster.NodeCIDR)
 	if err != nil {
-		if errors.Is(err, domain.ErrClusterVersionNotFound) {
-			s.logger.Warn("Requested cluster version does not exist",
-				zap.String("cluster_name", cluster.Name),
-				zap.String("cluster_version_uuid", cluster.ClusterVersionUUID.String()))
-		} else {
-			s.logger.Error("Failed to resolve cluster version for cluster creation",
-				zap.String("cluster_name", cluster.Name),
-				zap.String("cluster_version_uuid", cluster.ClusterVersionUUID.String()),
-				zap.Error(err))
-		}
+		s.logger.Warn("Node CIDR validation failed",
+			zap.String("cluster_name", cluster.Name),
+			zap.String("node_cidr", cluster.NodeCIDR),
+			zap.Strings("allowed_cidrs", s.cidrValidator.AllowedCIDRs()),
+			zap.Error(err))
 
-		return nil, err
+		return nil, domain.ErrInvalidNodeCIDR
 	}
 
-	if !version.Available {
-		s.logger.Warn("Requested cluster version unavailable",
-			zap.String("cluster_name", cluster.Name),
-			zap.String("cluster_version_uuid", cluster.ClusterVersionUUID.String()))
-
-		return nil, domain.ErrClusterVersionUnavailable
+	// Resolve cluster version and plan in parallel
+	version, plan, err := s.resolveClusterVersionAndPlan(ctx, cluster)
+	if err != nil {
+		return nil, err
 	}
 
 	cluster.ClusterVersion = version
-
-	clusterPlan, err := s.clusterPlanRepo.FindByUUID(ctx, cluster.PlanUUID)
-	if err != nil {
-		if errors.Is(err, domain.ErrClusterPlanNotFound) {
-			s.logger.Warn("Requested cluster plan does not exist",
-				zap.String("cluster_name", cluster.Name),
-				zap.String("plan_uuid", cluster.PlanUUID.String()))
-		} else {
-			s.logger.Error("Failed to resolve cluster plan for cluster creation",
-				zap.String("cluster_name", cluster.Name),
-				zap.String("plan_uuid", cluster.PlanUUID.String()),
-				zap.Error(err))
-		}
-
-		return nil, err
-	}
-
-	cluster.Plan = clusterPlan
+	cluster.Plan = plan
 
 	bestScore, err := s.selectBestSeed(ctx, cluster, regionUUID)
 	if err != nil {
@@ -157,7 +140,9 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		}
 
 		return nil, err
-	} else if len(workloadObjects) == 0 {
+	}
+
+	if len(workloadObjects) == 0 {
 		s.logger.Info("No workload CAPI resources generated for cluster",
 			zap.String("cluster_uuid", cluster.UUID.String()),
 			zap.String("cluster_name", cluster.Name))
@@ -211,6 +196,27 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		}
 	}(capiCtx, cancel)
 
+	// Create Netmaker network asynchronously
+	// Use context.Background() because this goroutine must continue after the request completes
+	netmakerCtx, netmakerCancel := context.WithTimeout(context.Background(), 30*time.Second)
+
+	//nolint:contextcheck // intentional: goroutine outlives request context
+	go func(ctx context.Context, cancel context.CancelFunc) {
+		defer cancel()
+
+		err := s.netmakerService.CreateNetwork(ctx, cluster)
+		if err != nil {
+			s.logger.Error("Failed to create Netmaker network for cluster",
+				zap.String("cluster_uuid", cluster.UUID.String()),
+				zap.String("cluster_name", cluster.Name),
+				zap.Error(err))
+		} else {
+			s.logger.Info("Successfully created Netmaker network for cluster",
+				zap.String("cluster_uuid", cluster.UUID.String()),
+				zap.String("cluster_name", cluster.Name))
+		}
+	}(netmakerCtx, netmakerCancel)
+
 	s.logger.Info("Cluster created and placed",
 		zap.String("cluster_uuid", cluster.UUID.String()),
 		zap.String("cluster_name", cluster.Name),
@@ -220,6 +226,51 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		zap.Float64("placement_score", bestScore.Score))
 
 	return cluster, nil
+}
+
+// resolveClusterVersionAndPlan resolves both cluster version and plan, handling errors appropriately.
+func (s *ClusterService) resolveClusterVersionAndPlan(ctx context.Context, cluster *domain.Cluster) (*domain.ClusterVersion, *domain.ClusterPlan, error) {
+	version, err := s.clusterVersionRepo.FindByUUID(ctx, cluster.ClusterVersionUUID)
+	if err != nil {
+		if errors.Is(err, domain.ErrClusterVersionNotFound) {
+			s.logger.Warn("Requested cluster version does not exist",
+				zap.String("cluster_name", cluster.Name),
+				zap.String("cluster_version_uuid", cluster.ClusterVersionUUID.String()))
+		} else {
+			s.logger.Error("Failed to resolve cluster version for cluster creation",
+				zap.String("cluster_name", cluster.Name),
+				zap.String("cluster_version_uuid", cluster.ClusterVersionUUID.String()),
+				zap.Error(err))
+		}
+
+		return nil, nil, err
+	}
+
+	if !version.Available {
+		s.logger.Warn("Requested cluster version unavailable",
+			zap.String("cluster_name", cluster.Name),
+			zap.String("cluster_version_uuid", cluster.ClusterVersionUUID.String()))
+
+		return nil, nil, domain.ErrClusterVersionUnavailable
+	}
+
+	clusterPlan, err := s.clusterPlanRepo.FindByUUID(ctx, cluster.PlanUUID)
+	if err != nil {
+		if errors.Is(err, domain.ErrClusterPlanNotFound) {
+			s.logger.Warn("Requested cluster plan does not exist",
+				zap.String("cluster_name", cluster.Name),
+				zap.String("plan_uuid", cluster.PlanUUID.String()))
+		} else {
+			s.logger.Error("Failed to resolve cluster plan for cluster creation",
+				zap.String("cluster_name", cluster.Name),
+				zap.String("plan_uuid", cluster.PlanUUID.String()),
+				zap.Error(err))
+		}
+
+		return nil, nil, err
+	}
+
+	return version, clusterPlan, nil
 }
 
 func (s *ClusterService) selectBestSeed(ctx context.Context, cluster *domain.Cluster, regionUUID *uuid.UUID) (*PlacementScore, error) {

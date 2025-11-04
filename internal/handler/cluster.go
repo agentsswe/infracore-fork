@@ -236,53 +236,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 
 	createdCluster, err := h.clusterSvc.CreateCluster(c.Request.Context(), cluster, &region.UUID)
 	if err != nil {
-		if errors.Is(err, domain.ErrClusterVersionNotFound) {
-			logger.Warn("Requested cluster version not found",
-				zap.String("workspace_uuid", workspaceUUID.String()),
-				zap.String("cluster_name", cluster.Name),
-				zap.String("version_uuid", cluster.ClusterVersionUUID.String()))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid version uuid"})
-
-			return
-		}
-
-		if errors.Is(err, domain.ErrClusterVersionUnavailable) {
-			logger.Warn("Requested cluster version unavailable",
-				zap.String("workspace_uuid", workspaceUUID.String()),
-				zap.String("cluster_name", cluster.Name),
-				zap.String("version_uuid", cluster.ClusterVersionUUID.String()))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "version unavailable"})
-
-			return
-		}
-
-		if errors.Is(err, domain.ErrClusterPlanNotFound) {
-			logger.Warn("Requested cluster plan not found",
-				zap.String("workspace_uuid", workspaceUUID.String()),
-				zap.String("cluster_name", cluster.Name),
-				zap.String("plan_uuid", cluster.PlanUUID.String()))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid cluster plan uuid"})
-
-			return
-		}
-
-		if errors.Is(err, domain.ErrNoActiveSeeds) || errors.Is(err, domain.ErrInsufficientCapacity) {
-			logger.Warn("Insufficient capacity for cluster placement",
-				zap.String("workspace_uuid", workspaceUUID.String()),
-				zap.String("cluster_name", cluster.Name),
-				zap.String("plan_uuid", cluster.PlanUUID.String()),
-				zap.Error(err))
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
-
-			return
-		}
-
-		logger.Error("Failed to create cluster",
-			zap.String("workspace_uuid", workspaceUUID.String()),
-			zap.String("cluster_name", cluster.Name),
-			zap.String("plan_uuid", cluster.PlanUUID.String()),
-			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		h.handleCreateClusterError(c, err, logger, workspaceUUID, cluster)
 
 		return
 	}
@@ -460,4 +414,47 @@ func (h *ClusterHandler) decodeCreateClusterRequest(c *gin.Context, workspaceUUI
 		PlanUUID:           req.PlanUUID,
 		SeedClusterUUID:    uuid.Nil,
 	}, nil
+}
+
+func (h *ClusterHandler) handleCreateClusterError(c *gin.Context, err error, logger *zap.Logger, workspaceUUID uuid.UUID, cluster *domain.Cluster) {
+	switch {
+	case errors.Is(err, domain.ErrInvalidNodeCIDR):
+		logger.Warn("Node CIDR not within allowed ranges",
+			zap.String("workspace_uuid", workspaceUUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("node_cidr", cluster.NodeCIDR))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "node cidr not within allowed ranges"})
+	case errors.Is(err, domain.ErrClusterVersionNotFound):
+		logger.Warn("Requested cluster version not found",
+			zap.String("workspace_uuid", workspaceUUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("version_uuid", cluster.ClusterVersionUUID.String()))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid version uuid"})
+	case errors.Is(err, domain.ErrClusterVersionUnavailable):
+		logger.Warn("Requested cluster version unavailable",
+			zap.String("workspace_uuid", workspaceUUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("version_uuid", cluster.ClusterVersionUUID.String()))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "version unavailable"})
+	case errors.Is(err, domain.ErrClusterPlanNotFound):
+		logger.Warn("Requested cluster plan not found",
+			zap.String("workspace_uuid", workspaceUUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("plan_uuid", cluster.PlanUUID.String()))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid cluster plan uuid"})
+	case errors.Is(err, domain.ErrNoActiveSeeds) || errors.Is(err, domain.ErrInsufficientCapacity):
+		logger.Warn("Insufficient capacity for cluster placement",
+			zap.String("workspace_uuid", workspaceUUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("plan_uuid", cluster.PlanUUID.String()),
+			zap.Error(err))
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
+	default:
+		logger.Error("Failed to create cluster",
+			zap.String("workspace_uuid", workspaceUUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("plan_uuid", cluster.PlanUUID.String()),
+			zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	}
 }

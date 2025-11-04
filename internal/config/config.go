@@ -33,6 +33,15 @@ type Config struct {
 			KonnectivityIngressPort int    `mapstructure:"konnectivity_ingress_port"`
 		}
 	}
+	Netmaker struct {
+		Host     string
+		BasePath string
+		Scheme   string
+		Token    string
+	}
+	Cluster struct {
+		AllowedNodeCIDRs []string `mapstructure:"allowed_node_cidrs"`
+	}
 }
 
 func Load() (*Config, error) {

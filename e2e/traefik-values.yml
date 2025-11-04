@@ -11,3 +11,5 @@ ports:
       default: true
     exposedPort: 30132
     protocol: TCP
+service:
+  externalTrafficPolicy: Local

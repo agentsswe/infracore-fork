@@ -3,7 +3,7 @@ resource "null_resource" "save_infracore_kubeconfig" {
   depends_on = [null_resource.wait_for_infracore]
 
   provisioner "local-exec" {
-    command = <<-EOT
+    command     = <<-EOT
       #!/bin/bash
       set -e
       
@@ -19,18 +19,18 @@ resource "null_resource" "save_infracore_kubeconfig" {
 
 # Data source to get current public IP
 data "http" "my_ip" {
-  url = "https://ifconfig.me/ip"
+  url = "https://api.ipify.org"
 }
 
 locals {
-  my_ip         = trimspace(data.http.my_ip.response_body)
-  allowed_ips   = var.allowed_ips != null ? concat(var.allowed_ips, ["${local.my_ip}/32"]) : ["${local.my_ip}/32"]
+  my_ip       = trimspace(data.http.my_ip.response_body)
+  allowed_ips = var.allowed_ips != null ? concat(var.allowed_ips, ["${local.my_ip}/32"]) : ["${local.my_ip}/32"]
 }
 
 # Create namespace for seed cluster in infracore
 resource "kubernetes_namespace" "seed_cluster_seed1" {
   provider = kubernetes.infracore
-  
+
   metadata {
     name = "seed-cluster-seed1"
   }
@@ -61,22 +61,28 @@ resource "helm_release" "infracore_ingress" {
   repository = "https://kubernetes.github.io/ingress-nginx"
   chart      = "ingress-nginx"
   namespace  = "ingress-nginx"
-  version    = "4.11.3"
+  version    = "4.14.0"
 
   create_namespace = true
 
-  set {
-    name  = "controller.service.type"
-    value = "LoadBalancer"
-  }
-
-  dynamic "set" {
-    for_each = local.allowed_ips
-    content {
-      name  = "controller.service.loadBalancerSourceRanges[${set.key}]"
-      value = set.value
-    }
-  }
+  set = concat(
+    [
+      {
+        name  = "controller.service.type"
+        value = "LoadBalancer"
+      },
+      {
+        name  = "controller.service.externalTrafficPolicy"
+        value = "Local"
+      }
+    ],
+    [
+      for idx, ip in local.allowed_ips : {
+        name  = "controller.service.loadBalancerSourceRanges[${idx}]"
+        value = ip
+      }
+    ]
+  )
 
   depends_on = [null_resource.wait_for_infracore]
 }
@@ -96,7 +102,7 @@ data "kubernetes_service" "infracore_ingress" {
 # Create infracore namespace
 resource "kubernetes_namespace" "infracore" {
   provider = kubernetes.infracore
-  
+
   metadata {
     name = "infracore"
   }
@@ -111,10 +117,11 @@ resource "null_resource" "create_registry_secret" {
   triggers = {
     namespace = kubernetes_namespace.infracore.metadata[0].name
     endpoint  = scaleway_registry_namespace.infracore.endpoint
+    secret_key = var.secret_key
   }
 
   provisioner "local-exec" {
-    command = <<-EOT
+    command     = <<-EOT
       set -e
       
       # Get Scaleway secret key from environment or config
@@ -123,12 +130,12 @@ resource "null_resource" "create_registry_secret" {
       elif command -v scw &> /dev/null; then
         SCW_SECRET=$(scw config get secret-key 2>/dev/null || echo "")
       else
-        SCW_SECRET=""
+        SCW_SECRET="${var.secret_key}"
       fi
       
       if [ -z "$SCW_SECRET" ]; then
         echo "ERROR: Scaleway secret key not found!"
-        echo "Please set SCW_SECRET_KEY environment variable or configure scw CLI"
+        echo "Please provide secret_key Terraform variable or set SCW_SECRET_KEY environment variable"
         exit 1
       fi
       

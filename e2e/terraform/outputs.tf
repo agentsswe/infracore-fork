@@ -46,11 +46,19 @@ output "test_user_credentials" {
     email    = var.test_user_email
     password = var.test_user_password
   }
-  sensitive = true
+}
+
+output "netmaker_info" {
+  description = "Netmaker installation information"
+  value = {
+    base_domain = var.netmaker_base_domain
+    namespace   = "netmaker"
+    version     = var.netmaker_version
+  }
 }
 
 output "setup_complete" {
   description = "Setup completion status"
   value       = "E2E environment is ready! Use 'terraform output -json' to see all details."
-  depends_on  = [null_resource.create_test_user]
+  depends_on  = [null_resource.create_test_user, null_resource.wait_for_netmaker]
 }

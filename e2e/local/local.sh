@@ -59,10 +59,10 @@ check_installed_tools psql
 if [ "$REBUILD_INFRACORE" = true ]; then
   echo "Rebuilding infracore..."
   eval $(minikube --profile infracore docker-env)
-  docker build -t infracore:latest ..
+  docker build -t infracore:latest ../..
   
   echo "Deleting infracore pods (excluding postgresql)..."
-  kubectl --context infracore -n infracore delete pods --grace-period=0 --force $(kubectl --context infracore -n infracore get pods -o name | cut -d '/' -f2 | grep -v postgres)
+  kubectl --context infracore -n infracore rollout restart deployment infracore
   
   # Wait for infracore deployment to be ready again
   kubectl --context infracore -n infracore wait --for=condition=available deployment/infracore --timeout=300s
@@ -73,13 +73,13 @@ fi
 
 
 # Start core cluster
-minikube start --driver=docker -p infracore
+minikube start --driver=docker -p infracore --cpus=4
 INFRACORE_IP=$(minikube --profile infracore ip)
 # enable ingress in infracore cluster
 minikube --profile infracore addons enable ingress
 
 # Start seed1 cluster
-minikube start --driver=docker -p seed1
+minikube start --driver=docker -p seed1 --cpus=4
 
 # Delete namespaces first to clean up all resources if they exist
 kubectl --context infracore delete namespace infracore --ignore-not-found=true
@@ -112,15 +112,26 @@ chmod +x ./out/clusterctl
 
 # Deploy traefik in seed1 cluster
 kubectl --context seed1 delete namespace traefik --ignore-not-found=true
-helm install --kube-context seed1 -n traefik --create-namespace traefik oci://ghcr.io/traefik/helm/traefik -f traefik-values.yml
+helm upgrade --install --kube-context seed1 -n traefik --create-namespace traefik oci://ghcr.io/traefik/helm/traefik -f ../traefik-values.yml
+
+# Deploy cert-manager in infracore cluster
+helm upgrade --install --kube-context infracore -n cert-manager --create-namespace cert-manager oci://quay.io/jetstack/charts/cert-manager:v1.19.1 --set crds.enabled=true
+
+# Deploy self-signed issuer in infracore cluster
+kubectl --context infracore -n cert-manager apply -f ../self-signed-issuer.yml
+
+# Deploy netmaker in infracore cluster
+helm repo add netmaker https://gravitl.github.io/netmaker-helm/
+helm repo update
+helm upgrade --install --create-namespace --kube-context infracore -n netmaker netmaker netmaker/netmaker -f ../netmaker.yml
 
 # build infracore in minikube infracore cluster (always on first run)
 eval $(minikube --profile infracore docker-env)
-docker build -t infracore:latest ..
+docker build -t infracore:latest ../..
 
 # Deploy infracore in infracore cluster
-helm dependency update ../deployments/charts/infracore
-helm upgrade --install --kube-context infracore -n infracore --create-namespace infracore ../deployments/charts/infracore
+helm dependency update ../../deployments/charts/infracore
+helm upgrade --install --kube-context infracore -n infracore --create-namespace infracore ../../deployments/charts/infracore -f infracore-values.yml
 
 # Wait for infracore deployment to be ready
 kubectl --context infracore -n infracore wait --for=condition=available deployment/infracore --timeout=300s
@@ -133,12 +144,12 @@ if [[ "$OSTYPE" == "darwin"* ]]; then
   # Wait a moment for port-forward to establish
   sleep 3
   # Run psql via port-forward
-  psql "postgresql://user:pass@localhost:5432/infracore?sslmode=disable" -f test.sql
+  psql "postgresql://user:pass@localhost:5432/infracore?sslmode=disable" -f ../test.sql
   # Kill port-forward
   kill $PF_PID 2>/dev/null || true
 else
   # Linux: Use NodePort directly
-  psql "postgresql://user:pass@${INFRACORE_IP}:30273/infracore?sslmode=disable" -f test.sql
+  psql "postgresql://user:pass@${INFRACORE_IP}:30273/infracore?sslmode=disable" -f ../test.sql
 fi
 
 # Create user in infracore

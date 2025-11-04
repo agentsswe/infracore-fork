@@ -11,16 +11,16 @@ resource "scaleway_k8s_cluster" "infracore" {
   cni                = "cilium"
   description        = "InfraDo core cluster for e2e testing"
   private_network_id = scaleway_vpc_private_network.infracore_pn.id
-  
+
   tags = ["environment:e2e", "purpose:infracore"]
 
   delete_additional_resources = true
-  
+
   autoscaler_config {
     disable_scale_down              = false
     scale_down_delay_after_add      = "5m"
-    estimator                        = "binpacking"
-    expander                         = "random"
+    estimator                       = "binpacking"
+    expander                        = "random"
     ignore_daemonsets_utilization   = true
     balance_similar_node_groups     = true
     expendable_pods_priority_cutoff = -5
@@ -49,7 +49,7 @@ resource "scaleway_k8s_pool" "infracore_pool" {
 # Wait for infracore cluster to be ready
 resource "null_resource" "wait_for_infracore" {
   depends_on = [scaleway_k8s_pool.infracore_pool]
-  
+
   provisioner "local-exec" {
     command = "sleep 30"
   }
@@ -68,16 +68,16 @@ resource "scaleway_k8s_cluster" "seed1" {
   cni                = "cilium"
   description        = "InfraDo seed cluster for e2e testing"
   private_network_id = scaleway_vpc_private_network.seed1_pn.id
-  
+
   tags = ["environment:e2e", "purpose:seed"]
 
   delete_additional_resources = true
-  
+
   autoscaler_config {
     disable_scale_down              = false
     scale_down_delay_after_add      = "5m"
-    estimator                        = "binpacking"
-    expander                         = "random"
+    estimator                       = "binpacking"
+    expander                        = "random"
     ignore_daemonsets_utilization   = true
     balance_similar_node_groups     = true
     expendable_pods_priority_cutoff = -5
@@ -106,7 +106,7 @@ resource "scaleway_k8s_pool" "seed1_pool" {
 # Wait for seed1 cluster to be ready
 resource "null_resource" "wait_for_seed1" {
   depends_on = [scaleway_k8s_pool.seed1_pool]
-  
+
   provisioner "local-exec" {
     command = "sleep 30"
   }

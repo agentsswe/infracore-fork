@@ -19,3 +19,16 @@ kubernetes:
     service_cidr: "10.128.0.0/12"
     api_ingress_port: 30443
     konnectivity_ingress_port: 30132
+netmaker:
+  host: "api.netmaker.example.com"
+  basePath: "/"
+  scheme: "https"
+  token: "your-netmaker-api-token"
+cluster:
+  # List of parent CIDR ranges that are allowed for cluster node networks.
+  # Cluster node CIDRs must be within one of these ranges (can be exact match or subset).
+  allowed_node_cidrs:
+    - "10.0.0.0/8"      # Allow all 10.x.x.x networks and subnets
+    - "172.16.0.0/12"   # Allow 172.16.x.x - 172.31.x.x networks and subnets
+    - "192.168.0.0/16"  # Allow all 192.168.x.x networks and subnets
+    - "100.64.0.0/10"   # Allow all 100.64.x.x networks and subnets

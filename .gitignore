@@ -12,7 +12,7 @@ __snapshot__/
 .debug/
 
 # e2e
-/e2e/terraform/out/
+/e2e/*/out/
 
 # Terraform files
 *.tfstate
