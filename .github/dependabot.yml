@@ -23,3 +23,9 @@ updates:
     directory: "/deployments/charts/infracore"
     schedule:
       interval: "monthly"
+
+  # Terraform dependencies
+  - package-ecosystem: "terraform"
+    directory: "/e2e/terraform"
+    schedule:
+      interval: "monthly"
