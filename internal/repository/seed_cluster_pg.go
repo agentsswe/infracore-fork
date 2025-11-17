@@ -199,7 +199,8 @@ func (r *seedClusterRepo) ListActive(ctx context.Context, regionUUID *uuid.UUID)
 
 	query := r.db.NewSelect().
 		Model(&seedClusters).
-		Where("enabled = ?", true).
+		Relation("Region").
+		Where("seed_cluster.enabled = ?", true).
 		OrderExpr("cpu_allocated ASC")
 
 	if regionUUID != nil {

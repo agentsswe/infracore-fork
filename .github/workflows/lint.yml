@@ -6,12 +6,18 @@ on:
     branches:
       - main
 
+env:
+  GOPRIVATE: "github.com/infradohq"
+
 jobs:
   golangci-lint:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+
+      - name: "[Git] Configure git for private access"
+        run: git config --global url."https://x-access-token:${{ secrets.RO_TOKEN }}@github.com/infradohq".insteadOf "https://github.com/infradohq"
 
       - name: Set up Go
         uses: actions/setup-go@v6

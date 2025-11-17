@@ -4,6 +4,8 @@ WORKDIR /infracore
 
 RUN apk add --no-cache make git
 
+RUN --mount=type=secret,id=GH_TOKEN git config --global url."https://x-access-token:$(cat /run/secrets/GH_TOKEN)@github.com/infradohq/".insteadOf "https://github.com/infradohq/"
+
 # Cache Go modules
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod \

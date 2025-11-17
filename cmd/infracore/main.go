@@ -16,7 +16,7 @@ import (
 	"github.com/infradohq/infracore/internal/repository"
 	"github.com/infradohq/infracore/internal/server"
 	"github.com/infradohq/infracore/internal/service"
-	"github.com/infradohq/infracore/internal/service/workload"
+	"github.com/infradohq/infracore/internal/workload"
 	"go.uber.org/zap"
 	ctrl "sigs.k8s.io/controller-runtime"
 	ctrlzap "sigs.k8s.io/controller-runtime/pkg/log/zap"
@@ -97,18 +97,30 @@ func main() {
 	}
 
 	capiApplier := service.NewCAPIApplierService(k8sClientBuilder, logger)
-	workloadComposer := workload.NewComposer(workload.Config{
-		DomainSuffix:            cfg.Kubernetes.Workload.DomainSuffix,
-		ServiceCIDR:             cfg.Kubernetes.Workload.ServiceCIDR,
-		APIIngressPort:          cfg.Kubernetes.Workload.APIIngressPort,
-		KonnectivityIngressPort: cfg.Kubernetes.Workload.KonnectivityIngressPort,
-	})
+
+	workloadComposer, err := workload.NewComposer(
+		cfg.Kubernetes.Workload.DomainTemplate,
+		cfg.Kubernetes.Workload.ServiceCIDR,
+		cfg.Kubernetes.Workload.Headscale.Version,
+		cfg.Kubernetes.Workload.Headscale.StorageSize,
+		cfg.Kubernetes.Workload.APIIngressPort,
+		cfg.Kubernetes.Workload.KonnectivityIngressPort,
+		cfg.Kubernetes.Workload.Headscale.DomainTemplate,
+		cfg.Kubernetes.Workload.Headscale.APIKeyManagerImage,
+		cfg.Kubernetes.Workload.Headscale.TLSStoreName,
+		cfg.Kubernetes.Workload.Headscale.TLSStoreNamespace,
+		cfg.Kubernetes.Workload.Headscale.ImagePullSecrets,
+	)
+	if err != nil {
+		logger.Fatal("Failed to initialize workload composer", zap.Error(err))
+	}
+
 	portAllocator := service.NewSeedPortAllocator(seedClusterPortRepo, clusterRepo, logger)
 
-	// Initialize Netmaker service
-	netmakerService, err := service.NewNetmakerService(cfg, logger)
+	// Initialize Headscale service
+	headscaleService, err := service.NewHeadscaleService(k8sClientBuilder, logger)
 	if err != nil {
-		logger.Fatal("Failed to initialize Netmaker service", zap.Error(err))
+		logger.Fatal("Failed to initialize Headscale service", zap.Error(err))
 	}
 
 	// Initialize CIDR validator
@@ -119,7 +131,7 @@ func main() {
 
 	logger.Info("Initialized CIDR validator", zap.Strings("allowed_cidrs", cidrValidator.AllowedCIDRs()))
 
-	clusterService := service.NewClusterService(clusterRepo, seedClusterRepo, clusterPlanRepo, clusterVersionRepo, portAllocator, placementScorer, capiApplier, workloadComposer, netmakerService, cidrValidator, k8sClientBuilder, logger)
+	clusterService := service.NewClusterService(clusterRepo, seedClusterRepo, clusterPlanRepo, clusterVersionRepo, portAllocator, placementScorer, capiApplier, workloadComposer, headscaleService, cidrValidator, k8sClientBuilder, logger)
 	logger.Info("Initialized CAPI workload components",
 		zap.String("seed_namespace_template", cfg.Kubernetes.SeedNamespaceTemplate))
 
@@ -128,7 +140,7 @@ func main() {
 	userHandler := handler.NewUserHandler(userService, logger)
 	workspaceHandler := handler.NewWorkspaceHandler(workspaceService, logger)
 	regionHandler := handler.NewRegionHandler(regionService, logger)
-	clusterHandler := handler.NewClusterHandler(clusterRepo, clusterService, clusterPlanRepo, userRepo, netmakerService, logger)
+	clusterHandler := handler.NewClusterHandler(clusterRepo, clusterService, clusterPlanRepo, userRepo, headscaleService, logger)
 	planHandler := handler.NewPlanHandler(planService, logger)
 	clusterVersionHandler := handler.NewClusterVersionHandler(clusterVersionService, logger)
 

@@ -27,17 +27,26 @@ type Config struct {
 		// Use `%s` as placeholder for the seed cluster slug (e.g. "seed-cluster-%s").
 		SeedNamespaceTemplate string
 		Workload              struct {
-			DomainSuffix            string `mapstructure:"domain_suffix"`
+			// DomainTemplate renders the cluster control plane hostname.
+			// Use two `%s` placeholders: first for seed cluster slug, second for region slug.
+			// Example: "cluster.%s.seed.%s.infrado.cloud"
+			DomainTemplate          string `mapstructure:"domain_suffix"`
 			ServiceCIDR             string `mapstructure:"service_cidr"`
 			APIIngressPort          int    `mapstructure:"api_ingress_port"`
 			KonnectivityIngressPort int    `mapstructure:"konnectivity_ingress_port"`
+			Headscale               struct {
+				Version     string `mapstructure:"version"`
+				StorageSize string `mapstructure:"storage_size"`
+				// DomainTemplate renders the Headscale VPN hostname.
+				// Use two `%s` placeholders: first for seed cluster slug, second for region slug.
+				// Example: "vpn.%s.seed.%s.infrado.cloud"
+				DomainTemplate     string   `mapstructure:"domain_suffix"`
+				APIKeyManagerImage string   `mapstructure:"api_key_manager_image"`
+				TLSStoreName       string   `mapstructure:"tls_store_name"`
+				TLSStoreNamespace  string   `mapstructure:"tls_store_namespace"`
+				ImagePullSecrets   []string `mapstructure:"image_pull_secrets"`
+			}
 		}
-	}
-	Netmaker struct {
-		Host     string
-		BasePath string
-		Scheme   string
-		Token    string
 	}
 	Cluster struct {
 		AllowedNodeCIDRs []string `mapstructure:"allowed_node_cidrs"`

@@ -8,6 +8,13 @@ import (
 	"github.com/uptrace/bun"
 )
 
+const (
+	// HeadscaleUsername is the standard username used for all Headscale users across clusters.
+	HeadscaleUsername = "root"
+	// HeadscaleInstanceName is the standard name for Headscale instances in cluster namespaces.
+	HeadscaleInstanceName = "headscale"
+)
+
 type Cluster struct {
 	bun.BaseModel `bun:"table:clusters"`
 

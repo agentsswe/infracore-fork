@@ -54,31 +54,27 @@ resource "kubernetes_secret" "seed1_kubeconfig" {
   type = "Opaque"
 }
 
-# Install nginx ingress controller in infracore cluster
+# Install Traefik ingress controller in infracore cluster
 resource "helm_release" "infracore_ingress" {
   provider   = helm.infracore
-  name       = "ingress-nginx"
-  repository = "https://kubernetes.github.io/ingress-nginx"
-  chart      = "ingress-nginx"
-  namespace  = "ingress-nginx"
-  version    = "4.14.0"
+  name       = "traefik"
+  repository = "oci://ghcr.io/traefik/helm"
+  chart      = "traefik"
+  namespace  = "traefik"
+  version    = "37.3.0"
 
   create_namespace = true
 
   set = concat(
     [
       {
-        name  = "controller.service.type"
-        value = "LoadBalancer"
-      },
-      {
-        name  = "controller.service.externalTrafficPolicy"
+        name  = "service.externalTrafficPolicy"
         value = "Local"
       }
     ],
     [
       for idx, ip in local.allowed_ips : {
-        name  = "controller.service.loadBalancerSourceRanges[${idx}]"
+        name  = "service.loadBalancerSourceRanges[${idx}]"
         value = ip
       }
     ]
@@ -92,8 +88,8 @@ data "kubernetes_service" "infracore_ingress" {
   provider = kubernetes.infracore
 
   metadata {
-    name      = "ingress-nginx-controller"
-    namespace = "ingress-nginx"
+    name      = "traefik"
+    namespace = "traefik"
   }
 
   depends_on = [helm_release.infracore_ingress]
@@ -116,7 +112,7 @@ resource "null_resource" "create_registry_secret" {
 
   triggers = {
     namespace  = kubernetes_namespace.infracore.metadata[0].name
-    endpoint   = scaleway_registry_namespace.infracore.endpoint
+    endpoint   = data.scaleway_registry_namespace.infracore.endpoint
     secret_key = var.secret_key
   }
 
@@ -143,7 +139,7 @@ resource "null_resource" "create_registry_secret" {
       DOCKER_CONFIG=$(cat <<EOF
 {
   "auths": {
-    "${scaleway_registry_namespace.infracore.endpoint}": {
+    "${data.scaleway_registry_namespace.infracore.endpoint}": {
       "username": "nologin",
       "password": "$SCW_SECRET",
       "auth": "$(echo -n "nologin:$SCW_SECRET" | base64)"
@@ -158,7 +154,7 @@ EOF
       echo '${scaleway_k8s_cluster.infracore.kubeconfig[0].config_file}' > $KUBECONFIG
       
       kubectl create secret docker-registry scaleway-registry \
-        --docker-server="${scaleway_registry_namespace.infracore.endpoint}" \
+        --docker-server="${data.scaleway_registry_namespace.infracore.endpoint}" \
         --docker-username="nologin" \
         --docker-password="$SCW_SECRET" \
         --namespace=${kubernetes_namespace.infracore.metadata[0].name} \
@@ -169,7 +165,7 @@ EOF
 
   depends_on = [
     kubernetes_namespace.infracore,
-    scaleway_registry_namespace.infracore,
+    data.scaleway_registry_namespace.infracore,
     null_resource.save_infracore_kubeconfig
   ]
 }

@@ -5,14 +5,21 @@ on:
     branches: [ main ]
     paths-ignore:
       - "deployments/charts/**"
+  pull_request:
+    types: [ opened, synchronize, labeled, reopened ]
+    paths-ignore:
+      - "deployments/charts/**"
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  GOPRIVATE: "github.com/infradohq"
 
 jobs:
-  docker:
+  github:
     runs-on: ubuntu-latest
+    # Only run on push to main
+    if: github.event_name == 'push'
     permissions:
       contents: read
       packages: write
@@ -20,7 +27,17 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v5
 
-    - name: Log in to Container Registry
+    - name: Cache Go modules
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+        restore-keys: |
+          ${{ runner.os }}-go-
+
+    - name: Log in to GitHub Container Registry
       uses: docker/login-action@v3
       with:
         registry: ${{ env.REGISTRY }}
@@ -42,3 +59,49 @@ jobs:
         push: true
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}
+
+  scaleway:
+    runs-on: ubuntu-latest
+    # Only run on push to main OR PR with 'push-to-sw' label
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'push-to-sw'))
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v5
+
+    - name: Cache Go modules
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+        restore-keys: |
+          ${{ runner.os }}-go-
+
+    - name: Log in to Scaleway Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: rg.pl-waw.scw.cloud/infrado
+        username: nologin
+        password: ${{ secrets.SCALEWAY_SECRET_KEY }}
+
+    - name: Extract metadata
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: rg.pl-waw.scw.cloud/infrado/infracore
+        tags: |
+          type=ref,event=branch
+          type=raw,value=${{ github.head_ref }},enable=${{ github.event_name == 'pull_request' }}
+
+    - name: Build and push Docker image
+      uses: docker/build-push-action@v6
+      with:
+        context: .
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        secrets: |
+          GH_TOKEN=${{ secrets.RO_TOKEN }}

@@ -57,17 +57,6 @@ resource "null_resource" "create_test_user" {
           "last_name":"User"
         }' || true
       
-      # Login and get token
-      echo ""
-      echo "=== Login Response ==="
-      curl -s -X POST -H "Host: us-east-1.api.infrado.com" \
-        "http://localhost:8080/v1/login" \
-        -H "Content-Type: application/json" \
-        -d '{
-          "email":"${var.test_user_email}",
-          "password":"${var.test_user_password}"
-        }' | jq
-      
       # Kill port-forward
       kill $PF_PID 2>/dev/null || true
     EOT

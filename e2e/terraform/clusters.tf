@@ -1,7 +1,13 @@
+resource "scaleway_vpc" "vpc01" {
+  name = "infrado"
+  tags = ["environment:e2e", "purpose:infracore"]
+}
+
 # Private Network for Infracore cluster
 resource "scaleway_vpc_private_network" "infracore_pn" {
-  name = "${local.resource_prefix}-${var.infracore_cluster_name}-pn"
-  tags = ["environment:e2e", "purpose:infracore"]
+  name   = "${local.resource_prefix}-${var.infracore_cluster_name}-pn"
+  tags   = ["environment:e2e", "purpose:infracore"]
+  vpc_id = scaleway_vpc.vpc01.id
 }
 
 # Infracore Kubernetes Cluster
@@ -57,8 +63,9 @@ resource "null_resource" "wait_for_infracore" {
 
 # Private Network for Seed1 cluster
 resource "scaleway_vpc_private_network" "seed1_pn" {
-  name = "${local.resource_prefix}-${var.seed1_cluster_name}-pn"
-  tags = ["environment:e2e", "purpose:seed"]
+  name   = "${local.resource_prefix}-${var.seed1_cluster_name}-pn"
+  tags   = ["environment:e2e", "purpose:seed"]
+  vpc_id = scaleway_vpc.vpc01.id
 }
 
 # Seed1 Kubernetes Cluster

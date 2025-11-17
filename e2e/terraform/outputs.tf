@@ -49,17 +49,18 @@ output "test_user_credentials" {
   sensitive = true
 }
 
-output "netmaker_info" {
-  description = "Netmaker installation information"
-  value = {
-    base_domain = var.netmaker_base_domain
-    namespace   = "netmaker"
-    version     = var.netmaker_version
-  }
-}
-
 output "setup_complete" {
   description = "Setup completion status"
   value       = "E2E environment is ready! Use 'terraform output -json' to see all details."
-  depends_on  = [null_resource.create_test_user, null_resource.wait_for_netmaker]
+  depends_on  = [null_resource.create_test_user]
+}
+
+output "seed1_vpn_domain" {
+  description = "Wildcard VPN domain for seed1"
+  value       = cloudflare_dns_record.seed1_vpn_wildcard.name
+}
+
+output "seed1_traefik_ip" {
+  description = "Traefik LoadBalancer IP for seed1"
+  value       = try(data.kubernetes_service.seed1_traefik.status[0].load_balancer[0].ingress[0].ip, "pending")
 }

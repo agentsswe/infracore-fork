@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	headscalev1beta1 "github.com/infradohq/headscale-operator/api/v1beta1"
 	cpv1 "github.com/k0sproject/k0smotron/api/controlplane/v1beta1"
 	infrav1 "github.com/k0sproject/k0smotron/api/infrastructure/v1beta1"
 	kmapi "github.com/k0sproject/k0smotron/api/k0smotron.io/v1beta1"
@@ -13,6 +14,7 @@ import (
 	"go.uber.org/zap"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
@@ -204,6 +206,11 @@ func (b *K8sClientBuilder) BuildDynamicClient(ctx context.Context, seedClusterSl
 		return nil, fmt.Errorf("failed to register traefik scheme: %w", err)
 	}
 
+	err = headscalev1beta1.AddToScheme(scheme)
+	if err != nil {
+		return nil, fmt.Errorf("failed to register headscale scheme: %w", err)
+	}
+
 	dynamicClient, err := client.New(config, client.Options{Scheme: scheme})
 	if err != nil {
 		b.logger.Error("Failed to create dynamic Kubernetes client",
@@ -214,6 +221,65 @@ func (b *K8sClientBuilder) BuildDynamicClient(ctx context.Context, seedClusterSl
 	}
 
 	return dynamicClient, nil
+}
+
+// BuildDynamicClientForHeadscale creates a dynamic Kubernetes client for managing Headscale CRs.
+// This uses the in-cluster configuration since Headscale operator runs in the same cluster.
+func (b *K8sClientBuilder) BuildDynamicClientForHeadscale(ctx context.Context) (dynamic.Interface, error) {
+	config, err := rest.InClusterConfig()
+	if err != nil {
+		b.logger.Error("Failed to get in-cluster config for Headscale",
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to get in-cluster config: %w", err)
+	}
+
+	dynamicClient, err := dynamic.NewForConfig(config)
+	if err != nil {
+		b.logger.Error("Failed to create dynamic Kubernetes client for Headscale",
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to create dynamic client for headscale: %w", err)
+	}
+
+	return dynamicClient, nil
+}
+
+// BuildControllerRuntimeClient creates a controller-runtime client for managing Headscale CRs.
+// This uses the in-cluster configuration since Headscale operator runs in the same cluster.
+func (b *K8sClientBuilder) BuildControllerRuntimeClient(ctx context.Context) (client.Client, error) {
+	config, err := rest.InClusterConfig()
+	if err != nil {
+		b.logger.Error("Failed to get in-cluster config",
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to get in-cluster config: %w", err)
+	}
+
+	scheme := runtime.NewScheme()
+
+	// Add core Kubernetes types
+	err = clientgoscheme.AddToScheme(scheme)
+	if err != nil {
+		return nil, fmt.Errorf("failed to register core kubernetes scheme: %w", err)
+	}
+
+	// Add Headscale types
+	err = headscalev1beta1.AddToScheme(scheme)
+	if err != nil {
+		return nil, fmt.Errorf("failed to register headscale scheme: %w", err)
+	}
+
+	// Create controller-runtime client
+	ctrlClient, err := client.New(config, client.Options{Scheme: scheme})
+	if err != nil {
+		b.logger.Error("Failed to create controller-runtime client",
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to create controller-runtime client: %w", err)
+	}
+
+	return ctrlClient, nil
 }
 
 // VerifySecretExists checks if a kubeconfig Secret exists for the given seed cluster.

@@ -2,8 +2,10 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/netip"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
@@ -18,7 +20,7 @@ type ClusterHandler struct {
 	clusterSvc      *service.ClusterService
 	clusterPlanRepo domain.ClusterPlanRepository
 	userRepo        domain.UserRepository
-	netmakerSvc     *service.NetmakerService
+	headscaleSvc    *service.HeadscaleService
 	logger          *zap.Logger
 }
 
@@ -27,7 +29,7 @@ func NewClusterHandler(
 	clusterSvc *service.ClusterService,
 	clusterPlanRepo domain.ClusterPlanRepository,
 	userRepo domain.UserRepository,
-	netmakerSvc *service.NetmakerService,
+	headscaleSvc *service.HeadscaleService,
 	logger *zap.Logger,
 ) *ClusterHandler {
 	return &ClusterHandler{
@@ -35,7 +37,7 @@ func NewClusterHandler(
 		clusterSvc:      clusterSvc,
 		clusterPlanRepo: clusterPlanRepo,
 		userRepo:        userRepo,
-		netmakerSvc:     netmakerSvc,
+		headscaleSvc:    headscaleSvc,
 		logger:          logger,
 	}
 }
@@ -323,32 +325,27 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 	}
 
 	// Fetch cluster phase from seed cluster CRD
-	clusterPhase := ""
-
-	if cluster.SeedClusterUUID != uuid.Nil && cluster.SeedCluster != nil {
-		phase, err := h.clusterSvc.GetClusterPhase(c.Request.Context(), cluster.SeedCluster.Slug, cluster.UUID.String(), cluster.Name)
-		if err != nil {
-			logger.Warn("Failed to get cluster phase from seed",
-				zap.String("cluster_uuid", cluster.UUID.String()),
-				zap.Error(err))
-		} else {
-			clusterPhase = phase
-		}
-	}
-
-	// Check if netmaker network has been created
-	netmakerNetworkCreated, err := h.netmakerSvc.NetworkExists(c.Request.Context(), cluster)
+	clusterPhase, err := h.clusterSvc.GetClusterPhase(c.Request.Context(), cluster.SeedCluster.Slug, cluster.UUID.String(), cluster.Name)
 	if err != nil {
-		logger.Warn("Failed to check netmaker network status",
+		logger.Warn("Failed to get cluster phase from seed",
 			zap.String("cluster_uuid", cluster.UUID.String()),
 			zap.Error(err))
 	}
 
-	c.JSON(http.StatusOK, h.formatClusterResponse(cluster, clusterPhase, netmakerNetworkCreated))
+	// Check if headscale user has been created
+	headscaleUserCreated, err := h.headscaleSvc.UserExists(c.Request.Context(), cluster, cluster.UUID.String(), cluster.SeedCluster.Slug)
+	if err != nil {
+		logger.Warn("Failed to check headscale user status",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("namespace", cluster.UUID.String()),
+			zap.Error(err))
+	}
+
+	c.JSON(http.StatusOK, h.formatClusterResponse(cluster, clusterPhase, headscaleUserCreated))
 }
 
 // DeleteCluster deletes a cluster by marking it for deletion in the database and starting async
-// operations to delete the namespace from the seed cluster and delete the Netmaker network.
+// operations to delete the namespace from the seed cluster and delete the Headscale user.
 func (h *ClusterHandler) DeleteCluster(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
@@ -439,19 +436,160 @@ func (h *ClusterHandler) DeleteCluster(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "cluster marked for deletion"})
 }
 
-func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterPhase string, netmakerNetworkCreated bool) gin.H {
+type createJoinTokenRequest struct {
+	Expiration string `binding:"required" json:"expiration"`
+	KeyName    string `binding:"required" json:"key_name"`
+	Reusable   bool   `json:"reusable"`
+	Ephemeral  bool   `json:"ephemeral"`
+}
+
+// CreateJoinToken creates a Headscale preauth key for a cluster.
+// The key allows nodes to join the cluster's Headscale network.
+func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
+	requestID := c.GetString("request_id")
+	logger := h.logger.With(zap.String("request_id", requestID))
+
+	region, err := getRegionFromContext(c)
+	if err != nil {
+		logger.Error("Failed to load region from context", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		return
+	}
+
+	logger = logger.With(zap.String("region_uuid", region.UUID.String()))
+
+	clusterUUID, err := getUUIDParam(c, "uuid")
+	if err != nil {
+		h.handleUUIDParamError(c, logger, err, "uuid")
+
+		return
+	}
+
+	logger.Debug("Processing create join token request",
+		zap.String("cluster_uuid", clusterUUID.String()))
+
+	userUUID, err := getUserUUIDFromContext(c)
+	if err != nil {
+		logger.Error("Failed to load user UUID from context", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		return
+	}
+
+	workspaceUUID, err := getUUIDParam(c, "workspace_uuid")
+	if err != nil {
+		h.handleUUIDParamError(c, logger, err, "workspace_uuid")
+
+		return
+	}
+
+	membershipErr := h.userRepo.EnsureWorkspaceMembership(c.Request.Context(), userUUID, workspaceUUID)
+	if membershipErr != nil {
+		if errors.Is(membershipErr, domain.ErrForbidden) {
+			logger.Warn("User does not have access to cluster",
+				zap.String("user_uuid", userUUID.String()),
+				zap.String("cluster_uuid", clusterUUID.String()))
+			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+
+			return
+		}
+
+		logger.Error("Failed to check user cluster access", zap.Error(membershipErr))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+
+		return
+	}
+
+	// Parse request body
+	var req createJoinTokenRequest
+
+	err = c.ShouldBindJSON(&req)
+	if err != nil {
+		logger.Warn("Invalid create join token request", zap.Error(err))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request payload"})
+
+		return
+	}
+
+	// Parse expiration duration
+	expirationDuration, err := time.ParseDuration(req.Expiration)
+	if err != nil {
+		logger.Warn("Invalid expiration duration format",
+			zap.String("expiration", req.Expiration),
+			zap.Error(err))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid expiration format, use duration string (e.g., '1h', '30m', '24h')"})
+
+		return
+	}
+
+	cluster, err := h.clusterRepo.FindByUUID(c.Request.Context(), clusterUUID)
+	if err != nil {
+		if errors.Is(err, domain.ErrClusterNotFound) {
+			logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
+			c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+
+			return
+		}
+
+		logger.Error("Failed to find cluster", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		return
+	}
+
+	// Use cluster UUID as namespace - each cluster has its own Headscale instance
+	namespace := cluster.UUID.String()
+
+	// Create the preauth key via Headscale operator
+	secretName, err := h.headscaleSvc.CreatePreAuthKey(c.Request.Context(), cluster, namespace, req.KeyName, expirationDuration, req.Reusable, req.Ephemeral)
+	if err != nil {
+		logger.Error("Failed to create join token",
+			zap.String("cluster_uuid", clusterUUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("namespace", namespace),
+			zap.String("key_name", req.KeyName),
+			zap.String("expiration", req.Expiration),
+			zap.Bool("reusable", req.Reusable),
+			zap.Bool("ephemeral", req.Ephemeral),
+			zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create join token"})
+
+		return
+	}
+
+	logger.Info("Join token created successfully",
+		zap.String("cluster_uuid", clusterUUID.String()),
+		zap.String("cluster_name", cluster.Name),
+		zap.String("namespace", namespace),
+		zap.String("user_uuid", userUUID.String()),
+		zap.String("key_name", req.KeyName),
+		zap.String("expiration", req.Expiration),
+		zap.Bool("reusable", req.Reusable),
+		zap.Bool("ephemeral", req.Ephemeral),
+		zap.String("secret_name", secretName))
+
+	c.JSON(http.StatusCreated, gin.H{
+		"secret_name": secretName,
+		"namespace":   namespace,
+		"expiration":  req.Expiration,
+		"message":     fmt.Sprintf("PreAuth key created. Retrieve from secret '%s' in namespace '%s'", secretName, namespace),
+	})
+}
+
+func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterPhase string, headscaleUserCreated bool) gin.H {
 	response := gin.H{
-		"uuid":                     cluster.UUID,
-		"name":                     cluster.Name,
-		"seed_cluster_uuid":        cluster.SeedClusterUUID,
-		"workspace_uuid":           cluster.WorkspaceUUID,
-		"version_uuid":             cluster.ClusterVersionUUID,
-		"node_cidr":                cluster.NodeCIDR,
-		"plan_uuid":                cluster.PlanUUID,
-		"created_at":               cluster.CreatedAt,
-		"updated_at":               cluster.UpdatedAt,
-		"cluster_phase":            clusterPhase,
-		"netmaker_network_created": netmakerNetworkCreated,
+		"uuid":              cluster.UUID,
+		"name":              cluster.Name,
+		"seed_cluster_uuid": cluster.SeedClusterUUID,
+		"workspace_uuid":    cluster.WorkspaceUUID,
+		"version_uuid":      cluster.ClusterVersionUUID,
+		"node_cidr":         cluster.NodeCIDR,
+		"plan_uuid":         cluster.PlanUUID,
+		"created_at":        cluster.CreatedAt,
+		"updated_at":        cluster.UpdatedAt,
+		"cluster_phase":     clusterPhase,
+		"headscale_created": headscaleUserCreated,
 	}
 
 	if cluster.Plan != nil {
@@ -460,7 +598,6 @@ func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterP
 
 	if cluster.ClusterVersion != nil {
 		response["version"] = cluster.ClusterVersion.Name
-		response["version_available"] = cluster.ClusterVersion.Available
 	}
 
 	return response

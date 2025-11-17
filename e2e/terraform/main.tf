@@ -26,6 +26,14 @@ terraform {
       source  = "hashicorp/http"
       version = "~> 3.0"
     }
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 5"
+    }
+    external = {
+      source  = "hashicorp/external"
+      version = "~> 2"
+    }
   }
 }
 
@@ -34,8 +42,15 @@ resource "random_id" "prefix" {
   byte_length = 4
 }
 
+# Get current git branch
+data "external" "git_branch" {
+  program     = ["sh", "-c", "echo '{\"branch\":\"'$(git rev-parse --abbrev-ref HEAD)'\"}'"]
+  working_dir = "${path.module}/../.."
+}
+
 locals {
-  resource_prefix = var.resource_prefix != null ? var.resource_prefix : "${random_id.prefix.hex}"
+  resource_prefix  = var.resource_prefix != null ? var.resource_prefix : "${random_id.prefix.hex}"
+  docker_image_tag = var.docker_image_tag != null ? var.docker_image_tag : data.external.git_branch.result.branch
 }
 
 variable "access_key" {
@@ -95,4 +110,8 @@ provider "helm" {
     token                  = scaleway_k8s_cluster.seed1.kubeconfig[0].token
     cluster_ca_certificate = base64decode(scaleway_k8s_cluster.seed1.kubeconfig[0].cluster_ca_certificate)
   }
+}
+
+provider "cloudflare" {
+  api_token = var.cloudflare_api_token
 }

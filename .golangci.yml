@@ -20,6 +20,3 @@ linters:
       case:
         rules:
           json: snake
-  exclusions:
-    paths:
-      - pkg/netmaker/

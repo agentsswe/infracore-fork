@@ -92,9 +92,9 @@ variable "test_user_password" {
 }
 
 variable "docker_image_tag" {
-  description = "Docker image tag for infracore"
+  description = "Docker image tag for infracore. If not set, will use the current git branch."
   type        = string
-  default     = "latest"
+  default     = null
 }
 
 variable "allowed_ips" {
@@ -103,20 +103,32 @@ variable "allowed_ips" {
   default     = null
 }
 
-variable "netmaker_base_domain" {
-  description = "Base domain for Netmaker installation (e.g., vpn.infrado.cloud)"
-  type        = string
-  default     = "vpn.infrado.cloud"
-}
-
-variable "netmaker_version" {
-  description = "Netmaker Helm chart version"
-  type        = string
-  default     = "1.1.2"
-}
-
-variable "netmaker_letsencrypt_email" {
+variable "letsencrypt_email" {
   description = "Email address for Let's Encrypt certificate notifications"
   type        = string
-  default     = "seena@infrado.com"
+  default     = "cert@infrado.com"
+}
+
+variable "cloudflare_api_token" {
+  description = "Cloudflare API token for DNS record management"
+  type        = string
+  sensitive   = true
+}
+
+variable "cloudflare_zone_id" {
+  description = "Cloudflare Zone ID for the domain"
+  type        = string
+  sensitive   = true
+}
+
+variable "cloudflare_vpn_record_name" {
+  description = "Cloudflare DNS record name (e.g., *.vpn.seed1)"
+  type        = string
+  default     = "*.vpn.seed1.seed.us-east-1.infrado.cloud"
+}
+
+variable "registry_namespace_name" {
+  description = "Name for the Scaleway container registry namespace"
+  type        = string
+  default     = "infrado"
 }

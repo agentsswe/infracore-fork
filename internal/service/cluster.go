@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/domain"
-	"github.com/infradohq/infracore/internal/service/workload"
+	"github.com/infradohq/infracore/internal/workload"
 	"go.uber.org/zap"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -31,7 +31,7 @@ type ClusterService struct {
 	scorer             *PlacementScorer
 	capiApplier        *CAPIApplierService
 	workloadComposer   *workload.Composer
-	netmakerService    *NetmakerService
+	headscaleService   *HeadscaleService
 	cidrValidator      *CIDRValidator
 	k8sClientBuilder   *K8sClientBuilder
 	logger             *zap.Logger
@@ -46,7 +46,7 @@ func NewClusterService(
 	scorer *PlacementScorer,
 	capiApplier *CAPIApplierService,
 	workloadComposer *workload.Composer,
-	netmakerService *NetmakerService,
+	headscaleService *HeadscaleService,
 	cidrValidator *CIDRValidator,
 	k8sClientBuilder *K8sClientBuilder,
 	logger *zap.Logger,
@@ -60,7 +60,7 @@ func NewClusterService(
 		scorer:             scorer,
 		capiApplier:        capiApplier,
 		workloadComposer:   workloadComposer,
-		netmakerService:    netmakerService,
+		headscaleService:   headscaleService,
 		cidrValidator:      cidrValidator,
 		k8sClientBuilder:   k8sClientBuilder,
 		logger:             logger,
@@ -136,7 +136,7 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 	}
 
 	// Compose and apply workload CAPI resources for the new cluster.
-	workloadObjects, err := s.workloadComposer.Compose(cluster)
+	workloadObjects, err := s.workloadComposer.Compose(cluster, bestScore.SeedCluster)
 	if err != nil {
 		s.logger.Error("Failed to compose workload CAPI resources",
 			zap.String("cluster_uuid", cluster.UUID.String()),
@@ -208,27 +208,6 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		}
 	}(capiCtx, cancel)
 
-	// Create Netmaker network asynchronously
-	// Use context.Background() because this goroutine must continue after the request completes
-	netmakerCtx, netmakerCancel := context.WithTimeout(context.Background(), 30*time.Second)
-
-	//nolint:contextcheck // intentional: goroutine outlives request context
-	go func(ctx context.Context, cancel context.CancelFunc) {
-		defer cancel()
-
-		err := s.netmakerService.CreateNetwork(ctx, cluster)
-		if err != nil {
-			s.logger.Error("Failed to create Netmaker network for cluster",
-				zap.String("cluster_uuid", cluster.UUID.String()),
-				zap.String("cluster_name", cluster.Name),
-				zap.Error(err))
-		} else {
-			s.logger.Info("Successfully created Netmaker network for cluster",
-				zap.String("cluster_uuid", cluster.UUID.String()),
-				zap.String("cluster_name", cluster.Name))
-		}
-	}(netmakerCtx, netmakerCancel)
-
 	s.logger.Info("Cluster created and placed",
 		zap.String("cluster_uuid", cluster.UUID.String()),
 		zap.String("cluster_name", cluster.Name),
@@ -271,7 +250,7 @@ func (s *ClusterService) GetClusterPhase(ctx context.Context, seedClusterSlug st
 }
 
 // DeleteCluster soft-deletes a cluster by setting its deleted_at timestamp and starts async operations
-// to delete the cluster namespace from the seed cluster and delete the Netmaker network.
+// to delete the cluster namespace from the seed cluster.
 func (s *ClusterService) DeleteCluster(ctx context.Context, cluster *domain.Cluster) error {
 	if cluster == nil {
 		return domain.ErrClusterNotFound
@@ -325,26 +304,6 @@ func (s *ClusterService) DeleteCluster(ctx context.Context, cluster *domain.Clus
 			}
 		}(deleteCtx, cancel)
 	}
-
-	// Delete Netmaker network asynchronously
-	netmakerCtx, netmakerCancel := context.WithTimeout(context.Background(), time.Minute)
-
-	//nolint:contextcheck // intentional: goroutine outlives request context
-	go func(ctx context.Context, cancel context.CancelFunc) {
-		defer cancel()
-
-		err := s.netmakerService.DeleteNetwork(ctx, cluster)
-		if err != nil {
-			s.logger.Error("Failed to delete Netmaker network for cluster",
-				zap.String("cluster_uuid", cluster.UUID.String()),
-				zap.String("cluster_name", cluster.Name),
-				zap.Error(err))
-		} else {
-			s.logger.Info("Successfully deleted Netmaker network for cluster",
-				zap.String("cluster_uuid", cluster.UUID.String()),
-				zap.String("cluster_name", cluster.Name))
-		}
-	}(netmakerCtx, netmakerCancel)
 
 	s.logger.Info("Cluster marked for deletion",
 		zap.String("cluster_uuid", cluster.UUID.String()),

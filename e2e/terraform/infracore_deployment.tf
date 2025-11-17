@@ -17,11 +17,11 @@ resource "helm_release" "infracore" {
   set = [
     {
       name  = "image.repository"
-      value = "${scaleway_registry_namespace.infracore.endpoint}/infracore"
+      value = "${data.scaleway_registry_namespace.infracore.endpoint}/infracore"
     },
     {
       name  = "image.tag"
-      value = var.docker_image_tag
+      value = local.docker_image_tag
     },
     {
       name  = "image.pullPolicy"
@@ -47,7 +47,6 @@ resource "helm_release" "infracore" {
 
   # Wait for PostgreSQL and image to be ready
   depends_on = [
-    null_resource.build_and_push_image,
     null_resource.create_registry_secret
   ]
 

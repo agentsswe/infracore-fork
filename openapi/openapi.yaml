@@ -567,6 +567,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v1/workspaces/{workspace_uuid}/clusters/{uuid}/join-token:
+    parameters:
+      - in: path
+        required: true
+        name: workspace_uuid
+        schema:
+          type: string
+          format: uuid
+        description: Workspace identifier.
+      - in: path
+        required: true
+        name: uuid
+        schema:
+          type: string
+          format: uuid
+        description: Cluster identifier.
+    post:
+      tags:
+        - Clusters
+      summary: Create a join token for a cluster's Netmaker network
+      description: |
+        Generates a Netmaker enrollment key (join token) that allows hosts to join 
+        the cluster's Netmaker network. The token expiration can be customized.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateJoinTokenRequest'
+      responses:
+        '201':
+          description: Join token created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinTokenResponse'
+        '400':
+          description: Invalid workspace, cluster identifier, or request payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authorization failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Cluster not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     BearerAuth:
@@ -933,3 +1001,31 @@ components:
             $ref: '#/components/schemas/ClusterPlan'
       required:
         - plans
+    CreateJoinTokenRequest:
+      type: object
+      properties:
+        expiration_seconds:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            Number of seconds until the join token expires. 
+            Set to 0 for no expiration (token valid indefinitely).
+          example: 3600
+      required:
+        - expiration_seconds
+    JoinTokenResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          description: The base64-encoded join token that can be used to register hosts with the cluster's Netmaker network.
+          example: "ZXhhbXBsZS10b2tlbi1kYXRh"
+        expiration_seconds:
+          type: integer
+          format: int64
+          description: Number of seconds until the token expires (0 means no expiration).
+          example: 3600
+      required:
+        - token
+        - expiration_seconds
