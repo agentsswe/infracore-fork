@@ -43,6 +43,3 @@ func (a *AggregatingComposer) Compose(cluster *domain.Cluster, seedCluster *doma
 
 	return all, nil
 }
-
-// NOTE: The existing monolithic Composer already matches the ComponentComposer signature, so it
-// can be slotted into an AggregatingComposer alongside new granular composers without changes.
