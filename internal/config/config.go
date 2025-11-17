@@ -1,10 +1,12 @@
 package config
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/spf13/viper"
+	"k8s.io/apimachinery/pkg/api/resource"
 )
 
 type Config struct {
@@ -35,8 +37,9 @@ type Config struct {
 			APIIngressPort          int    `mapstructure:"api_ingress_port"`
 			KonnectivityIngressPort int    `mapstructure:"konnectivity_ingress_port"`
 			Headscale               struct {
-				Version     string `mapstructure:"version"`
-				StorageSize string `mapstructure:"storage_size"`
+				Version        string            `mapstructure:"version"`
+				StorageSize    string            `mapstructure:"storage_size"`
+				StorageSizeQty resource.Quantity // Parsed from StorageSize
 				// DomainTemplate renders the Headscale VPN hostname.
 				// Use two `%s` placeholders: first for seed cluster slug, second for region slug.
 				// Example: "vpn.%s.seed.%s.infrado.cloud"
@@ -70,6 +73,12 @@ func Load() (*Config, error) {
 	err = viper.Unmarshal(&cfg)
 	if err != nil {
 		return nil, err
+	}
+
+	// Parse storage size to Quantity
+	cfg.Kubernetes.Workload.Headscale.StorageSizeQty, err = resource.ParseQuantity(cfg.Kubernetes.Workload.Headscale.StorageSize)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse Headscale storage size: %w", err)
 	}
 
 	return &cfg, nil

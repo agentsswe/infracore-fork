@@ -94,6 +94,11 @@ func NewInClusterK8sClientBuilder(seedNamespaceTemplate string, logger *zap.Logg
 	return NewK8sClientBuilder(clientset, seedNamespaceTemplate, logger), nil
 }
 
+// RuntimeClient returns the Kubernetes client for the cluster where this application runs.
+func (b *K8sClientBuilder) RuntimeClient() kubernetes.Interface {
+	return b.runtimeClient
+}
+
 // GetSeedClusterConfig retrieves the kubeconfig for a seed cluster from a Secret.
 // The Secret name is expected to follow the pattern: <seedClusterSlug>-kubeconfig
 // The kubeconfig is expected to be stored in the "kubeconfig" key of the Secret data.

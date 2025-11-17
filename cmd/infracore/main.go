@@ -98,19 +98,7 @@ func main() {
 
 	capiApplier := service.NewCAPIApplierService(k8sClientBuilder, logger)
 
-	workloadComposer, err := workload.NewComposer(
-		cfg.Kubernetes.Workload.DomainTemplate,
-		cfg.Kubernetes.Workload.ServiceCIDR,
-		cfg.Kubernetes.Workload.Headscale.Version,
-		cfg.Kubernetes.Workload.Headscale.StorageSize,
-		cfg.Kubernetes.Workload.APIIngressPort,
-		cfg.Kubernetes.Workload.KonnectivityIngressPort,
-		cfg.Kubernetes.Workload.Headscale.DomainTemplate,
-		cfg.Kubernetes.Workload.Headscale.APIKeyManagerImage,
-		cfg.Kubernetes.Workload.Headscale.TLSStoreName,
-		cfg.Kubernetes.Workload.Headscale.TLSStoreNamespace,
-		cfg.Kubernetes.Workload.Headscale.ImagePullSecrets,
-	)
+	workloadComposer, err := workload.NewComposer(cfg, k8sClientBuilder.RuntimeClient())
 	if err != nil {
 		logger.Fatal("Failed to initialize workload composer", zap.Error(err))
 	}
@@ -131,7 +119,20 @@ func main() {
 
 	logger.Info("Initialized CIDR validator", zap.Strings("allowed_cidrs", cidrValidator.AllowedCIDRs()))
 
-	clusterService := service.NewClusterService(clusterRepo, seedClusterRepo, clusterPlanRepo, clusterVersionRepo, portAllocator, placementScorer, capiApplier, workloadComposer, headscaleService, cidrValidator, k8sClientBuilder, logger)
+	clusterService := service.NewClusterService(
+		clusterRepo,
+		seedClusterRepo,
+		clusterPlanRepo,
+		clusterVersionRepo,
+		portAllocator,
+		placementScorer,
+		capiApplier,
+		workloadComposer,
+		headscaleService,
+		cidrValidator,
+		k8sClientBuilder,
+		logger,
+	)
 	logger.Info("Initialized CAPI workload components",
 		zap.String("seed_namespace_template", cfg.Kubernetes.SeedNamespaceTemplate))
 

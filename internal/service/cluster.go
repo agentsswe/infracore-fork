@@ -448,3 +448,11 @@ func (s *ClusterService) releaseSeedResources(ctx context.Context, seedUUID uuid
 
 	return combinedErr
 }
+
+// getCurrentNamespace returns the namespace the current pod is running in.
+// It reads from the service account namespace file mounted by Kubernetes.
+// Falls back to "default" if the file cannot be read.
+
+// fetchImagePullSecrets retrieves image pull secrets from the runtime cluster.
+// Secrets must exist in the same namespace where infracore is running.
+// Returns nil if no secrets are configured or if fetching fails.
