@@ -109,16 +109,27 @@ func (s *HeadscaleService) UserExists(ctx context.Context, cluster *domain.Clust
 // The preauth key allows nodes to join the cluster's Headscale network.
 // namespace should be the cluster's namespace (cluster.UUID.String()).
 // keyName is the name for the PreAuthKey CR and the resulting secret.
+// seedClusterSlug is the slug of the seed cluster where the HeadscalePreAuthKey should be created.
 // expirationDuration specifies how long the key will be valid.
 // reusable indicates if the key can be used multiple times.
 // ephemeral indicates if nodes using this key should be ephemeral.
-func (s *HeadscaleService) CreatePreAuthKey(ctx context.Context, cluster *domain.Cluster, namespace, keyName string, expirationDuration time.Duration, reusable, ephemeral bool) (string, error) {
+func (s *HeadscaleService) CreatePreAuthKey(ctx context.Context, cluster *domain.Cluster, namespace, keyName, seedClusterSlug string, expirationDuration time.Duration, reusable, ephemeral bool) (string, error) {
 	if cluster == nil {
 		return "", errClusterNil
 	}
 
 	if namespace == "" {
 		return "", errNamespaceRequired
+	}
+
+	// Build a dynamic client for the seed cluster
+	dynamicClient, err := s.k8sClientBuilder.BuildDynamicClient(ctx, seedClusterSlug)
+	if err != nil {
+		s.logger.Error("Failed to build dynamic client for seed cluster",
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return "", fmt.Errorf("failed to build dynamic client for seed cluster: %w", err)
 	}
 
 	secretName := keyName
@@ -145,13 +156,14 @@ func (s *HeadscaleService) CreatePreAuthKey(ctx context.Context, cluster *domain
 	}
 
 	// Create the HeadscalePreAuthKey
-	err := s.client.Create(ctx, preAuthKey)
+	err = dynamicClient.Create(ctx, preAuthKey)
 	if err != nil {
 		s.logger.Error("Failed to create HeadscalePreAuthKey",
 			zap.String("cluster_uuid", cluster.UUID.String()),
 			zap.String("cluster_name", cluster.Name),
 			zap.String("key_name", keyName),
 			zap.String("namespace", namespace),
+			zap.String("seed_cluster_slug", seedClusterSlug),
 			zap.Error(err))
 
 		return "", fmt.Errorf("failed to create headscale preauth key: %w", err)
@@ -163,6 +175,7 @@ func (s *HeadscaleService) CreatePreAuthKey(ctx context.Context, cluster *domain
 		zap.String("key_name", keyName),
 		zap.String("secret_name", secretName),
 		zap.String("namespace", namespace),
+		zap.String("seed_cluster_slug", seedClusterSlug),
 		zap.Duration("expiration", expirationDuration),
 		zap.Bool("reusable", reusable),
 		zap.Bool("ephemeral", ephemeral))

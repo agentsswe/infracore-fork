@@ -542,13 +542,14 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 	namespace := cluster.UUID.String()
 
 	// Create the preauth key via Headscale operator
-	secretName, err := h.headscaleSvc.CreatePreAuthKey(c.Request.Context(), cluster, namespace, req.KeyName, expirationDuration, req.Reusable, req.Ephemeral)
+	secretName, err := h.headscaleSvc.CreatePreAuthKey(c.Request.Context(), cluster, namespace, req.KeyName, cluster.SeedCluster.Slug, expirationDuration, req.Reusable, req.Ephemeral)
 	if err != nil {
 		logger.Error("Failed to create join token",
 			zap.String("cluster_uuid", clusterUUID.String()),
 			zap.String("cluster_name", cluster.Name),
 			zap.String("namespace", namespace),
 			zap.String("key_name", req.KeyName),
+			zap.String("seed_cluster_slug", cluster.SeedCluster.Slug),
 			zap.String("expiration", req.Expiration),
 			zap.Bool("reusable", req.Reusable),
 			zap.Bool("ephemeral", req.Ephemeral),

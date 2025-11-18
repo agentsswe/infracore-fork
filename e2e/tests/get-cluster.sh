@@ -21,12 +21,12 @@ if [ -z "$workspace_uuid" ]; then
   workspace_uuid=$("$SCRIPT_DIR/get-workspaces.sh" "$access_token")
 fi
 
-# Get cluster_uuid from argument or environment variable
+# Get cluster_uuid from argument, environment variable, or by fetching
 cluster_uuid="${3:-${CLUSTER_UUID}}"
 
 if [ -z "$cluster_uuid" ]; then
-  echo "Error: cluster_uuid required as third argument or CLUSTER_UUID environment variable" >&2
-  exit 1
+  echo "[get-cluster] No cluster UUID provided, fetching first cluster..." >&2
+  cluster_uuid=$("$SCRIPT_DIR/list-clusters.sh" "$access_token" "$workspace_uuid")
 fi
 
 # Fetch cluster details
