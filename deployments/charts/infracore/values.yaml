@@ -85,7 +85,7 @@ config:
         # Results in: *.vpn.<slug>.seed.<region>.infrado.cloud
         domain_suffix: "vpn.%s.seed.%s.infrado.cloud"
         apikey_manager_image: "ghcr.io/infradohq/headscale-operator/apikey-manager:v0.2.1"
-        tls_store_name: "headscale"
+        tls_store_name: "default"
         tls_store_namespace: "traefik"
   cluster:
     # List of parent CIDR ranges that are allowed for cluster node networks.

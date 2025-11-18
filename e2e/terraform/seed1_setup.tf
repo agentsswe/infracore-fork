@@ -119,10 +119,15 @@ resource "helm_release" "seed1_traefik" {
         externalTrafficPolicy = "Local"
       },
       tlsStore = {
-        headscale = {
+        default = {
           defaultCertificate = {
             secretName = "headscale-tls-cert"
           }
+        }
+      },
+      logs = {
+        general = {
+          level = "DEBUG"
         }
       }
     })

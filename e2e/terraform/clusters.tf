@@ -22,16 +22,6 @@ resource "scaleway_k8s_cluster" "infracore" {
 
   delete_additional_resources = true
 
-  autoscaler_config {
-    disable_scale_down              = false
-    scale_down_delay_after_add      = "5m"
-    estimator                       = "binpacking"
-    expander                        = "random"
-    ignore_daemonsets_utilization   = true
-    balance_similar_node_groups     = true
-    expendable_pods_priority_cutoff = -5
-  }
-
   auto_upgrade {
     enable                        = false
     maintenance_window_start_hour = 3
@@ -79,16 +69,6 @@ resource "scaleway_k8s_cluster" "seed1" {
   tags = ["environment:e2e", "purpose:seed"]
 
   delete_additional_resources = true
-
-  autoscaler_config {
-    disable_scale_down              = false
-    scale_down_delay_after_add      = "5m"
-    estimator                       = "binpacking"
-    expander                        = "random"
-    ignore_daemonsets_utilization   = true
-    balance_similar_node_groups     = true
-    expendable_pods_priority_cutoff = -5
-  }
 
   auto_upgrade {
     enable                        = false
