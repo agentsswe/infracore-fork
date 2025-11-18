@@ -44,8 +44,8 @@ resource "helm_release" "infracore" {
       value = var.postgres_database
     },
     {
-      name  = "config.kubernetes.workload.headscale.api_key_manager_image"
-      value = "${data.scaleway_registry_namespace.infracore.endpoint}/api-key-manager:${var.headscale_operator_version}"
+      name  = "config.kubernetes.workload.headscale.apikey_manager_image"
+      value = "${data.scaleway_registry_namespace.infracore.endpoint}/apikey-manager:${var.headscale_operator_version}"
     }
   ]
 
