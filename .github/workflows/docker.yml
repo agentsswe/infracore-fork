@@ -14,12 +14,13 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
   GOPRIVATE: "github.com/infradohq"
+  SW_REGISTRY: rg.pl-waw.scw.cloud/infrado
 
 jobs:
-  github:
+  docker:
     runs-on: ubuntu-latest
-    # Only run on push to main
-    if: github.event_name == 'push'
+    # Run on push to main OR PR with 'push-to-sw' label
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'push-to-sw'))
     permissions:
       contents: read
       packages: write
@@ -38,70 +39,34 @@ jobs:
           ${{ runner.os }}-go-
 
     - name: Log in to GitHub Container Registry
+      if: github.event_name == 'push'
       uses: docker/login-action@v3
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
 
-    - name: Extract metadata
-      id: meta
+    - name: Log in to Scaleway Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ env.SW_REGISTRY }}
+        username: nologin
+        password: ${{ secrets.SCALEWAY_SECRET_KEY }}
+
+    - name: Extract metadata for GitHub
+      if: github.event_name == 'push'
+      id: meta-github
       uses: docker/metadata-action@v5
       with:
         images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
         tags: |
           type=ref,event=branch
 
-    - name: Build and push Docker image
-      uses: docker/build-push-action@v6
-      with:
-        context: .
-        push: true
-        tags: ${{ steps.meta.outputs.tags }}
-        labels: ${{ steps.meta.outputs.labels }}
-        secrets: |
-          GH_TOKEN=${{ secrets.RO_TOKEN }}
-
-    - name: Cleanup untagged images
-      uses: actions/delete-package-versions@v5
-      with:
-        package-type: container
-        package-name: ${{ env.IMAGE_NAME }}
-        delete-only-untagged-versions: true
-        num-versions-to-keep: 0
-
-  scaleway:
-    runs-on: ubuntu-latest
-    # Only run on push to main OR PR with 'push-to-sw' label
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'push-to-sw'))
-    permissions:
-      contents: read
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v5
-
-    - name: Cache Go modules
-      uses: actions/cache@v4
-      with:
-        path: |
-          ~/.cache/go-build
-          ~/go/pkg/mod
-        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-        restore-keys: |
-          ${{ runner.os }}-go-
-
-    - name: Log in to Scaleway Container Registry
-      uses: docker/login-action@v3
-      with:
-        registry: rg.pl-waw.scw.cloud/infrado
-        username: nologin
-        password: ${{ secrets.SCALEWAY_SECRET_KEY }}
-
-    - name: Extract metadata
-      id: meta
+    - name: Extract metadata for Scaleway
+      id: meta-scaleway
       uses: docker/metadata-action@v5
       with:
-        images: rg.pl-waw.scw.cloud/infrado/infracore
+        images: ${{ env.SW_REGISTRY }}/infracore
         tags: |
           type=ref,event=branch
           type=raw,value=${{ github.head_ref }},enable=${{ github.event_name == 'pull_request' }}
@@ -111,7 +76,18 @@ jobs:
       with:
         context: .
         push: true
-        tags: ${{ steps.meta.outputs.tags }}
-        labels: ${{ steps.meta.outputs.labels }}
+        tags: |
+          ${{ steps.meta-scaleway.outputs.tags }}
+          ${{ github.event_name == 'push' && steps.meta-github.outputs.tags || '' }}
+        labels: ${{ steps.meta-scaleway.outputs.labels }}
         secrets: |
           GH_TOKEN=${{ secrets.RO_TOKEN }}
+
+    - name: Cleanup untagged images
+      if: github.event_name == 'push'
+      uses: actions/delete-package-versions@v5
+      with:
+        package-type: container
+        package-name: infracore
+        delete-only-untagged-versions: true
+        min-versions-to-keep: 0
