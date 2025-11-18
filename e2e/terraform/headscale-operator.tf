@@ -1,13 +1,3 @@
-# Parse headscale-operator Chart.yaml to get the appVersion
-locals {
-  headscale_chart_path       = "${path.module}/../../../headscale-operator/helm/Chart.yaml"
-  headscale_chart            = yamldecode(file(local.headscale_chart_path))
-  headscale_operator_version = local.headscale_chart.appVersion
-
-  # Create a hash of the Chart.yaml to trigger updates when version changes
-  headscale_chart_hash = filemd5(local.headscale_chart_path)
-}
-
 # Create Cloudflare A record for *.vpn.seed1.infrado.cloud
 resource "cloudflare_dns_record" "seed1_vpn_wildcard" {
   zone_id = var.cloudflare_zone_id
@@ -73,8 +63,8 @@ resource "null_resource" "seed1_image_pull_secret" {
 # Pull headscale-operator controller image and push to Scaleway registry
 resource "null_resource" "push_headscale_image" {
   triggers = {
-    # Force repush when Chart.yaml changes (version or other changes)
-    chart_hash = local.headscale_chart_hash
+    # Force repush when version changes
+    version = var.headscale_operator_version
   }
 
   provisioner "local-exec" {
@@ -84,7 +74,7 @@ resource "null_resource" "push_headscale_image" {
       # Get registry endpoint
       REGISTRY_ENDPOINT="${data.scaleway_registry_namespace.infracore.endpoint}"
       IMAGE_NAME="headscale-operator"
-      IMAGE_TAG="${local.headscale_operator_version}"
+      IMAGE_TAG="${var.headscale_operator_version}"
       SOURCE_IMAGE="ghcr.io/infradohq/headscale-operator:$IMAGE_TAG"
       TARGET_IMAGE="$REGISTRY_ENDPOINT/$IMAGE_NAME:$IMAGE_TAG"
       
@@ -125,8 +115,8 @@ resource "null_resource" "push_headscale_image" {
 # Pull apikey-manager image and push to Scaleway registry
 resource "null_resource" "push_apikeymanager_image" {
   triggers = {
-    # Force repush when Chart.yaml changes (version or other changes)
-    chart_hash = local.headscale_chart_hash
+    # Force repush when version changes
+    version = var.headscale_operator_version
   }
 
   provisioner "local-exec" {
@@ -136,7 +126,7 @@ resource "null_resource" "push_apikeymanager_image" {
       # Get registry endpoint
       REGISTRY_ENDPOINT="${data.scaleway_registry_namespace.infracore.endpoint}"
       IMAGE_NAME="apikey-manager"
-      IMAGE_TAG="${local.headscale_operator_version}"
+      IMAGE_TAG="${var.headscale_operator_version}"
       SOURCE_IMAGE="ghcr.io/infradohq/headscale-operator/apikey-manager:$IMAGE_TAG"
       TARGET_IMAGE="$REGISTRY_ENDPOINT/$IMAGE_NAME:$IMAGE_TAG"
       
@@ -188,7 +178,7 @@ resource "helm_release" "seed1_headscale_operator" {
     yamlencode({
       image = {
         repository = "${data.scaleway_registry_namespace.infracore.endpoint}/headscale-operator"
-        tag        = local.headscale_operator_version
+        tag        = var.headscale_operator_version
       }
       imagePullSecrets = [
         {

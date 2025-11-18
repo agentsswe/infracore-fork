@@ -132,3 +132,10 @@ variable "registry_namespace_name" {
   type        = string
   default     = "infrado"
 }
+
+# Headscale Operator version configuration
+variable "headscale_operator_version" {
+  description = "Version of the headscale-operator to deploy"
+  type        = string
+  default     = "v0.2.1"
+}
