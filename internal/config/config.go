@@ -52,7 +52,7 @@ type Config struct {
 		}
 	}
 	Cluster struct {
-		AllowedNodeCIDRs []string `mapstructure:"allowed_node_cidrs"`
+		AllowedPodCIDRs []string `mapstructure:"allowed_pod_cidrs"`
 	}
 }
 

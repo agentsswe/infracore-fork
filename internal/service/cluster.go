@@ -73,16 +73,16 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		cluster.UUID = uuid.New()
 	}
 
-	// Validate node CIDR is within allowed ranges
-	err := s.cidrValidator.Validate(cluster.NodeCIDR)
+	// Validate pod CIDR is within allowed ranges
+	err := s.cidrValidator.Validate(cluster.PodCIDR)
 	if err != nil {
-		s.logger.Warn("Node CIDR validation failed",
+		s.logger.Warn("Pod CIDR validation failed",
 			zap.String("cluster_name", cluster.Name),
-			zap.String("node_cidr", cluster.NodeCIDR),
+			zap.String("pod_cidr", cluster.PodCIDR),
 			zap.Strings("allowed_cidrs", s.cidrValidator.AllowedCIDRs()),
 			zap.Error(err))
 
-		return nil, domain.ErrInvalidNodeCIDR
+		return nil, domain.ErrInvalidPodCIDR
 	}
 
 	// Resolve cluster version and plan in parallel

@@ -45,7 +45,7 @@ func NewClusterHandler(
 type createClusterRequest struct {
 	Name        string    `binding:"required" json:"name"`
 	VersionUUID uuid.UUID `binding:"required" json:"version_uuid"`
-	NodeCIDR    string    `binding:"required" json:"node_cidr"`
+	PodCIDR     string    `binding:"required" json:"pod_cidr"`
 	PlanUUID    uuid.UUID `binding:"required" json:"plan_uuid"`
 }
 
@@ -53,7 +53,7 @@ var (
 	errCreateClusterPayloadInvalid = errors.New("invalid payload")
 	errCreateClusterPlanUUID       = errors.New("invalid cluster plan uuid")
 	errCreateClusterVersionUUID    = errors.New("invalid version uuid")
-	errCreateClusterNodeCIDR       = errors.New("invalid node cidr")
+	errCreateClusterPodCIDR        = errors.New("invalid pod cidr")
 )
 
 // ListClusters lists clusters for a specific workspace. Workspace UUID must be
@@ -216,11 +216,11 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 				zap.String("workspace_uuid", workspaceUUID.String()),
 				zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid version uuid"})
-		case errors.Is(err, errCreateClusterNodeCIDR):
-			logger.Warn("Invalid node CIDR in payload",
+		case errors.Is(err, errCreateClusterPodCIDR):
+			logger.Warn("Invalid pod CIDR in payload",
 				zap.String("workspace_uuid", workspaceUUID.String()),
 				zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid node cidr"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pod cidr"})
 		default:
 			logger.Error("Unexpected error decoding create cluster payload", zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
@@ -585,7 +585,7 @@ func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterP
 		"seed_cluster_uuid": cluster.SeedClusterUUID,
 		"workspace_uuid":    cluster.WorkspaceUUID,
 		"version_uuid":      cluster.ClusterVersionUUID,
-		"node_cidr":         cluster.NodeCIDR,
+		"pod_cidr":          cluster.PodCIDR,
 		"plan_uuid":         cluster.PlanUUID,
 		"created_at":        cluster.CreatedAt,
 		"updated_at":        cluster.UpdatedAt,
@@ -637,8 +637,8 @@ func (h *ClusterHandler) decodeCreateClusterRequest(c *gin.Context, workspaceUUI
 					return nil, errCreateClusterPlanUUID
 				case "VersionUUID":
 					return nil, errCreateClusterVersionUUID
-				case "NodeCIDR":
-					return nil, errCreateClusterNodeCIDR
+				case "PodCIDR":
+					return nil, errCreateClusterPodCIDR
 				}
 			}
 		}
@@ -646,16 +646,16 @@ func (h *ClusterHandler) decodeCreateClusterRequest(c *gin.Context, workspaceUUI
 		return nil, errCreateClusterPayloadInvalid
 	}
 
-	prefix, err := netip.ParsePrefix(req.NodeCIDR)
+	prefix, err := netip.ParsePrefix(req.PodCIDR)
 	if err != nil {
-		return nil, errCreateClusterNodeCIDR
+		return nil, errCreateClusterPodCIDR
 	}
 
 	return &domain.Cluster{
 		Name:               req.Name,
 		WorkspaceUUID:      workspaceUUID,
 		ClusterVersionUUID: req.VersionUUID,
-		NodeCIDR:           prefix.String(),
+		PodCIDR:            prefix.String(),
 		PlanUUID:           req.PlanUUID,
 		SeedClusterUUID:    uuid.Nil,
 	}, nil
@@ -663,12 +663,12 @@ func (h *ClusterHandler) decodeCreateClusterRequest(c *gin.Context, workspaceUUI
 
 func (h *ClusterHandler) handleCreateClusterError(c *gin.Context, err error, logger *zap.Logger, workspaceUUID uuid.UUID, cluster *domain.Cluster) {
 	switch {
-	case errors.Is(err, domain.ErrInvalidNodeCIDR):
-		logger.Warn("Node CIDR not within allowed ranges",
+	case errors.Is(err, domain.ErrInvalidPodCIDR):
+		logger.Warn("Pod CIDR not within allowed ranges",
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.String("cluster_name", cluster.Name),
-			zap.String("node_cidr", cluster.NodeCIDR))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "node cidr not within allowed ranges"})
+			zap.String("pod_cidr", cluster.PodCIDR))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "pod cidr not within allowed ranges"})
 	case errors.Is(err, domain.ErrClusterVersionNotFound):
 		logger.Warn("Requested cluster version not found",
 			zap.String("workspace_uuid", workspaceUUID.String()),

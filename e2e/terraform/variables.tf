@@ -31,7 +31,7 @@ variable "seed1_cluster_name" {
 variable "k8s_version" {
   description = "Kubernetes version"
   type        = string
-  default     = "1.34.1"
+  default     = "1.34.2"
 }
 
 variable "infracore_node_type" {

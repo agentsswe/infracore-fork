@@ -26,7 +26,7 @@ type Cluster struct {
 	Workspace          *Workspace      `bun:"rel:belongs-to,join:workspace_uuid=uuid"`
 	ClusterVersionUUID uuid.UUID       `bun:"cluster_version_uuid,type:uuid,notnull"               validate:"required"`
 	ClusterVersion     *ClusterVersion `bun:"rel:belongs-to,join:cluster_version_uuid=uuid"`
-	NodeCIDR           string          `bun:"node_cidr,notnull,type:cidr"                          validate:"required"`
+	PodCIDR            string          `bun:"pod_cidr,notnull,type:cidr"                           validate:"required"`
 	PlanUUID           uuid.UUID       `bun:"plan_uuid,type:uuid,notnull"                          validate:"required"`
 	Plan               *ClusterPlan    `bun:"rel:belongs-to,join:plan_uuid=uuid"`
 	APIPort            int             `bun:"api_port,notnull,type:int"`
