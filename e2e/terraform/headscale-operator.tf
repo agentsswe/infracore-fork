@@ -93,7 +93,7 @@ resource "null_resource" "push_headscale_image" {
       fi
       
       # Login to Scaleway Container Registry
-      echo "$SCW_SECRET" | docker login "$REGISTRY_ENDPOINT" -u nologin --password-stdin
+      echo "$SCW_SECRET" | docker login "$REGISTRY_ENDPOINT" -u nologin --password-stdin || true
       
       # Pull image from ghcr.io (using local credentials)
       echo "Pulling image from $SOURCE_IMAGE..."
@@ -145,7 +145,7 @@ resource "null_resource" "push_apikeymanager_image" {
       fi
       
       # Login to Scaleway Container Registry
-      echo "$SCW_SECRET" | docker login "$REGISTRY_ENDPOINT" -u nologin --password-stdin
+      echo "$SCW_SECRET" | docker login "$REGISTRY_ENDPOINT" -u nologin --password-stdin || true
       
       # Pull image from ghcr.io (using local credentials)
       echo "Pulling image from $SOURCE_IMAGE..."
