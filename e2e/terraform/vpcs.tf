@@ -28,6 +28,9 @@ resource "scaleway_vpc_gateway_network" "gateway_network1" {
   private_network_id = scaleway_vpc_private_network.private_network1.id
   enable_masquerade  = true
   zone               = "fr-par-1"
+  ipam_config {
+    push_default_route = true
+  }
 }
 
 # Instance 1 - Paris
@@ -74,6 +77,9 @@ resource "scaleway_vpc_gateway_network" "gateway_network2" {
   private_network_id = scaleway_vpc_private_network.private_network2.id
   enable_masquerade  = true
   zone               = "nl-ams-1"
+  ipam_config {
+    push_default_route = true
+  }
 }
 
 # Instance 2 - Amsterdam
