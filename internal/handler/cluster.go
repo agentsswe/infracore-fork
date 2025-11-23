@@ -576,7 +576,7 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 			zap.String("seed_cluster_slug", cluster.SeedCluster.Slug),
 			zap.String("expiration", req.Expiration),
 			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create Headscale token"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create token"})
 
 		return
 	}
@@ -621,7 +621,7 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 				zap.String("token_name", tokenName))
 		}
 
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create k0s token"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create token"})
 
 		return
 	}
