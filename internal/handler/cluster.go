@@ -2,7 +2,6 @@ package handler
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"net/netip"
 	"time"
@@ -637,15 +636,7 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 		zap.String("headscale_secret_name", headscaleSecretName),
 		zap.String("k0s_token_name", k0sTokenName))
 
-	c.JSON(http.StatusCreated, gin.H{
-		"headscale_secret_name": headscaleSecretName,
-		"k0s_token_name":        k0sTokenName,
-		"namespace":             namespace,
-		"expiration":            req.Expiration,
-		"reusable":              reusable,
-		"ephemeral":             ephemeral,
-		"message":               fmt.Sprintf("Tokens created in namespace '%s'", namespace),
-	})
+	c.JSON(http.StatusCreated, gin.H{"message": "join token created successfully"})
 }
 
 func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterPhase string, headscaleUserCreated bool) gin.H {
