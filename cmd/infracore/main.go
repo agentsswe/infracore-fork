@@ -112,7 +112,7 @@ func main() {
 	}
 
 	// Initialize CIDR validator
-	cidrValidator, err := service.NewCIDRValidator(cfg.Cluster.AllowedPodCIDRs)
+	cidrValidator, err := service.NewCIDRValidator(cfg.Cluster.AllowedCIDRs)
 	if err != nil {
 		logger.Fatal("Failed to initialize CIDR validator", zap.Error(err))
 	}

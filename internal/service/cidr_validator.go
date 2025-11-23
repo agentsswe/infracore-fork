@@ -38,24 +38,22 @@ func NewCIDRValidator(allowedCIDRs []string) (*CIDRValidator, error) {
 	}, nil
 }
 
-// Validate checks if the given CIDR is within one of the allowed parent ranges.
-// A CIDR is valid if:
-// 1. It exactly matches an allowed CIDR, OR
-// 2. It is a subnet of an allowed CIDR (prefix length is greater and network overlaps).
-func (v *CIDRValidator) Validate(cidr string) error {
+// ValidateAndParse validates the CIDR and returns the parsed prefix for reuse.
+// This avoids reparsing the same CIDR string multiple times.
+func (v *CIDRValidator) ValidateAndParse(cidr string) (netip.Prefix, error) {
 	testPrefix, err := netip.ParsePrefix(cidr)
 	if err != nil {
-		return fmt.Errorf("invalid CIDR format: %w", err)
+		return netip.Prefix{}, fmt.Errorf("invalid CIDR format: %w", err)
 	}
 
 	// Check if the test prefix is within any of the allowed prefixes
 	for _, allowed := range v.allowedPrefixes {
 		if v.isSubnetOf(testPrefix, allowed) {
-			return nil
+			return testPrefix, nil
 		}
 	}
 
-	return fmt.Errorf("%w: %s", errCIDRNotAllowed, cidr)
+	return netip.Prefix{}, fmt.Errorf("%w: %s", errCIDRNotAllowed, cidr)
 }
 
 // AllowedCIDRs returns the list of allowed parent CIDRs.

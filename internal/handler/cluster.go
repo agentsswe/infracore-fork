@@ -46,14 +46,16 @@ type createClusterRequest struct {
 	Name        string    `binding:"required" json:"name"`
 	VersionUUID uuid.UUID `binding:"required" json:"version_uuid"`
 	PodCIDR     string    `binding:"required" json:"pod_cidr"`
+	ServiceCIDR string    `binding:"required" json:"service_cidr"`
 	PlanUUID    uuid.UUID `binding:"required" json:"plan_uuid"`
 }
 
 var (
-	errCreateClusterPayloadInvalid = errors.New("invalid payload")
-	errCreateClusterPlanUUID       = errors.New("invalid cluster plan uuid")
-	errCreateClusterVersionUUID    = errors.New("invalid version uuid")
-	errCreateClusterPodCIDR        = errors.New("invalid pod cidr")
+	errCreateClusterPayloadInvalid  = errors.New("invalid payload")
+	errCreateClusterPlanUUID        = errors.New("invalid cluster plan uuid")
+	errCreateClusterVersionUUID     = errors.New("invalid version uuid")
+	errCreateClusterPodCIDR         = errors.New("invalid pod cidr")
+	errCreateClusterServiceCIDR     = errors.New("invalid service cidr")
 )
 
 // ListClusters lists clusters for a specific workspace. Workspace UUID must be
@@ -220,9 +222,14 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 			logger.Warn("Invalid pod CIDR in payload",
 				zap.String("workspace_uuid", workspaceUUID.String()),
 				zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pod cidr"})
-		default:
-			logger.Error("Unexpected error decoding create cluster payload", zap.Error(err))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pod cidr"})
+	case errors.Is(err, errCreateClusterServiceCIDR):
+		logger.Warn("Invalid service CIDR in payload",
+			zap.String("workspace_uuid", workspaceUUID.String()),
+			zap.Error(err))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid service cidr"})
+	default:
+		logger.Error("Unexpected error decoding create cluster payload", zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
 		}
 
@@ -586,6 +593,7 @@ func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterP
 		"workspace_uuid":    cluster.WorkspaceUUID,
 		"version_uuid":      cluster.ClusterVersionUUID,
 		"pod_cidr":          cluster.PodCIDR,
+		"service_cidr":      cluster.ServiceCIDR,
 		"plan_uuid":         cluster.PlanUUID,
 		"created_at":        cluster.CreatedAt,
 		"updated_at":        cluster.UpdatedAt,
@@ -639,6 +647,8 @@ func (h *ClusterHandler) decodeCreateClusterRequest(c *gin.Context, workspaceUUI
 					return nil, errCreateClusterVersionUUID
 				case "PodCIDR":
 					return nil, errCreateClusterPodCIDR
+				case "ServiceCIDR":
+					return nil, errCreateClusterServiceCIDR
 				}
 			}
 		}
@@ -646,16 +656,22 @@ func (h *ClusterHandler) decodeCreateClusterRequest(c *gin.Context, workspaceUUI
 		return nil, errCreateClusterPayloadInvalid
 	}
 
-	prefix, err := netip.ParsePrefix(req.PodCIDR)
+	podCIDRPrefix, err := netip.ParsePrefix(req.PodCIDR)
 	if err != nil {
 		return nil, errCreateClusterPodCIDR
+	}
+
+	serviceCIDRPrefix, err := netip.ParsePrefix(req.ServiceCIDR)
+	if err != nil {
+		return nil, errCreateClusterServiceCIDR
 	}
 
 	return &domain.Cluster{
 		Name:               req.Name,
 		WorkspaceUUID:      workspaceUUID,
 		ClusterVersionUUID: req.VersionUUID,
-		PodCIDR:            prefix.String(),
+		PodCIDR:            podCIDRPrefix.String(),
+		ServiceCIDR:        serviceCIDRPrefix.String(),
 		PlanUUID:           req.PlanUUID,
 		SeedClusterUUID:    uuid.Nil,
 	}, nil
@@ -669,6 +685,19 @@ func (h *ClusterHandler) handleCreateClusterError(c *gin.Context, err error, log
 			zap.String("cluster_name", cluster.Name),
 			zap.String("pod_cidr", cluster.PodCIDR))
 		c.JSON(http.StatusBadRequest, gin.H{"error": "pod cidr not within allowed ranges"})
+	case errors.Is(err, domain.ErrInvalidServiceCIDR):
+		logger.Warn("Service CIDR not within allowed ranges",
+			zap.String("workspace_uuid", workspaceUUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("service_cidr", cluster.ServiceCIDR))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "service cidr not within allowed ranges"})
+	case errors.Is(err, domain.ErrCIDRsOverlap):
+		logger.Warn("Pod CIDR and Service CIDR overlap",
+			zap.String("workspace_uuid", workspaceUUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("pod_cidr", cluster.PodCIDR),
+			zap.String("service_cidr", cluster.ServiceCIDR))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "pod cidr and service cidr must not overlap"})
 	case errors.Is(err, domain.ErrClusterVersionNotFound):
 		logger.Warn("Requested cluster version not found",
 			zap.String("workspace_uuid", workspaceUUID.String()),

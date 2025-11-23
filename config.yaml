@@ -19,7 +19,6 @@ kubernetes:
     # Placeholders: %s for seed cluster slug, %s for region slug
     # Results in: *.cluster.<slug>.seed.<region>.infrado.cloud
     domain_suffix: "cluster.%s.seed.%s.infrado.cloud"
-    service_cidr: "10.128.0.0/12"
     api_ingress_port: 30443
     konnectivity_ingress_port: 30132
     headscale:
@@ -40,9 +39,7 @@ kubernetes:
 cluster:
   # List of parent CIDR ranges that are allowed for cluster pod networks.
   # Cluster pod CIDRs must be within one of these ranges (can be exact match or subset).
-  allowed_pod_cidrs:
+  allowed_cidrs:
     - "192.168.0.0/16"   # Allow all 192.168.x.x networks and subnets
     - "172.16.0.0/12"    # Allow all 172.16.x.x to 172.31.x.x networks and subnets
-    - "10.0.0.0/9"       # Allow all 10.0.x.x to 10.127.x.x networks and subnets
-    - "10.144.0.0/10"    # Allow all 10.144.x.x to 10.191.x.x networks and subnets
-    - "10.192.0.0/10"    # Allow all 10.192.x.x to 10.255.x.x networks and subnets
+    - "10.0.0.0/8"       # Allow all 10.x.x.x networks and subnets

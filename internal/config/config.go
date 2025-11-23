@@ -33,7 +33,6 @@ type Config struct {
 			// Use two `%s` placeholders: first for seed cluster slug, second for region slug.
 			// Example: "cluster.%s.seed.%s.infrado.cloud"
 			DomainTemplate          string `mapstructure:"domain_suffix"`
-			ServiceCIDR             string `mapstructure:"service_cidr"`
 			APIIngressPort          int    `mapstructure:"api_ingress_port"`
 			KonnectivityIngressPort int    `mapstructure:"konnectivity_ingress_port"`
 			Headscale               struct {
@@ -52,7 +51,7 @@ type Config struct {
 		}
 	}
 	Cluster struct {
-		AllowedPodCIDRs []string `mapstructure:"allowed_pod_cidrs"`
+		AllowedCIDRs []string `mapstructure:"allowed_cidrs"`
 	}
 }
 

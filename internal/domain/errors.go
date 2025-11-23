@@ -20,6 +20,8 @@ var (
 	ErrUnknownPortType           = errors.New("unknown port type")
 	ErrInvalidPortRange          = errors.New("invalid port range")
 	ErrInvalidPodCIDR            = errors.New("pod CIDR not within allowed ranges")
+	ErrInvalidServiceCIDR        = errors.New("service CIDR not within allowed ranges")
+	ErrCIDRsOverlap              = errors.New("pod CIDR and service CIDR must not overlap")
 )
 
 // Placement errors.

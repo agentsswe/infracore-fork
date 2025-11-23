@@ -28,6 +28,7 @@ func (c *clusterComponent) Compose(cluster *domain.Cluster, seedCluster *domain.
 	namespace := strings.ToLower(cluster.UUID.String())
 	clusterUUIDLowerCase := namespace
 	podCIDR := cluster.PodCIDR
+	serviceCIDR := cluster.ServiceCIDR
 	replicas := cluster.Plan.Replicas
 	version := cluster.ClusterVersion.Name
 
@@ -35,12 +36,12 @@ func (c *clusterComponent) Compose(cluster *domain.Cluster, seedCluster *domain.
 
 	remote := c.buildRemoteCluster(cluster.Name, namespace)
 	controlPlane := c.buildControlPlane(cluster.Name, namespace, replicas, version, externalAddress, cluster.APIPort, cluster.KonnectivityPort)
-	clusterObj := c.buildCluster(cluster.Name, namespace, podCIDR)
+	clusterObj := c.buildCluster(cluster.Name, namespace, podCIDR, serviceCIDR)
 
 	return []client.Object{remote, controlPlane, clusterObj}, nil
 }
 
-func (c *clusterComponent) buildCluster(name, namespace, podCIDR string) client.Object {
+func (c *clusterComponent) buildCluster(name, namespace, podCIDR, serviceCIDR string) client.Object {
 	return &clusterv1.Cluster{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: clusterv1.GroupVersion.String(),
@@ -56,7 +57,7 @@ func (c *clusterComponent) buildCluster(name, namespace, podCIDR string) client.
 					CIDRBlocks: []string{podCIDR},
 				},
 				Services: &clusterv1.NetworkRanges{
-					CIDRBlocks: []string{c.cfg.Kubernetes.Workload.ServiceCIDR},
+					CIDRBlocks: []string{serviceCIDR},
 				},
 				ServiceDomain: "cluster.local",
 			},

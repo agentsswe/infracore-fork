@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/domain"
 	"github.com/infradohq/infracore/internal/workload"
+	"github.com/infradohq/infracore/pkg/cidrcollision"
 	"go.uber.org/zap"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -73,8 +75,8 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 		cluster.UUID = uuid.New()
 	}
 
-	// Validate pod CIDR is within allowed ranges
-	err := s.cidrValidator.Validate(cluster.PodCIDR)
+	// Validate and parse both CIDRs (parse once, validate ranges, check collision)
+	podPrefix, err := s.cidrValidator.ValidateAndParse(cluster.PodCIDR)
 	if err != nil {
 		s.logger.Warn("Pod CIDR validation failed",
 			zap.String("cluster_name", cluster.Name),
@@ -83,6 +85,29 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 			zap.Error(err))
 
 		return nil, domain.ErrInvalidPodCIDR
+	}
+
+	servicePrefix, err := s.cidrValidator.ValidateAndParse(cluster.ServiceCIDR)
+	if err != nil {
+		s.logger.Warn("Service CIDR validation failed",
+			zap.String("cluster_name", cluster.Name),
+			zap.String("service_cidr", cluster.ServiceCIDR),
+			zap.Strings("allowed_cidrs", s.cidrValidator.AllowedCIDRs()),
+			zap.Error(err))
+
+		return nil, domain.ErrInvalidServiceCIDR
+	}
+
+	// Check for collision between pod and service CIDRs
+	err = cidrcollision.DetectOverlaps([]netip.Prefix{podPrefix, servicePrefix})
+	if err != nil {
+		s.logger.Warn("Pod and Service CIDR collision detected",
+			zap.String("cluster_name", cluster.Name),
+			zap.String("pod_cidr", cluster.PodCIDR),
+			zap.String("service_cidr", cluster.ServiceCIDR),
+			zap.Error(err))
+
+		return nil, fmt.Errorf("%w: %w", domain.ErrCIDRsOverlap, err)
 	}
 
 	// Resolve cluster version and plan in parallel
