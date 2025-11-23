@@ -20,7 +20,7 @@ resource "null_resource" "install_clusterctl" {
       esac
       
       if [ ! -f "${path.module}/out/clusterctl" ]; then
-        wget https://github.com/kubernetes-sigs/cluster-api/releases/download/v1.10.7/clusterctl-$${OS}-$${ARCH} -O ${path.module}/out/clusterctl
+        wget https://github.com/kubernetes-sigs/cluster-api/releases/download/v1.10.8/clusterctl-$${OS}-$${ARCH} -O ${path.module}/out/clusterctl
         chmod +x ${path.module}/out/clusterctl
       fi
       
