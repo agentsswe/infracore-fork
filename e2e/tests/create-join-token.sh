@@ -32,12 +32,9 @@ fi
 # Get optional parameters from environment or use defaults
 key_name="${KEY_NAME:-test-key}"
 expiration="${EXPIRATION:-24h}"
-reusable="${REUSABLE:-true}"
-ephemeral="${EPHEMERAL:-false}"
 
 echo "[create-join-token] Creating join token for cluster $cluster_uuid..." >&2
-echo "[create-join-token] Key name: $key_name, Expiration: $expiration, Reusable: $reusable, Ephemeral: $ephemeral" >&2
-
+echo "[create-join-token] Key name: $key_name, Expiration: $expiration" >&2
 # Create join token
 response=$(curl -s http://us-east-1.api.infrado.com/v1/workspaces/$workspace_uuid/clusters/$cluster_uuid/join-token \
   --request POST \
@@ -45,9 +42,7 @@ response=$(curl -s http://us-east-1.api.infrado.com/v1/workspaces/$workspace_uui
   --header "Authorization: Bearer $access_token" \
   --data "{
   \"key_name\": \"$key_name\",
-  \"expiration\": \"$expiration\",
-  \"reusable\": $reusable,
-  \"ephemeral\": $ephemeral
+  \"expiration\": \"$expiration\"
 }")
 
 # Output the response

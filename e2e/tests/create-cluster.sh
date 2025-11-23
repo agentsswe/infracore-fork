@@ -54,6 +54,7 @@ response=$(curl -s http://us-east-1.api.infrado.com/v1/workspaces/$workspace_uui
   \"name\": \"test\",
   \"version_uuid\": \"$version_uuid\",
   \"pod_cidr\": \"192.168.0.0/16\",
+  \"service_cidr\": \"10.96.0.0/12\",
   \"plan_uuid\": \"$plan_uuid\"
 }")
 

@@ -9,7 +9,7 @@ require (
 	github.com/go-playground/validator/v10 v10.28.0
 	github.com/golang-jwt/jwt/v5 v5.3.0
 	github.com/google/uuid v1.6.0
-	github.com/infradohq/headscale-operator v0.2.1
+	github.com/infradohq/headscale-operator v0.2.2
 	github.com/k0sproject/k0smotron v1.10.0
 	github.com/spf13/viper v1.21.0
 	github.com/traefik/traefik/v3 v3.6.1
