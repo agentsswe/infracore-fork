@@ -72,12 +72,13 @@ resource "helm_release" "infracore_ingress" {
         value = "Local"
       }
     ],
-    [
-      for idx, ip in local.allowed_ips : {
-        name  = "service.loadBalancerSourceRanges[${idx}]"
-        value = ip
-      }
-    ]
+    # FIXME: https://console.scaleway.com/support/tickets/1542154
+    # [
+    #   for idx, ip in local.allowed_ips : {
+    #     name  = "service.loadBalancerSourceRanges[${idx}]"
+    #     value = ip
+    #   }
+    # ]
   )
 
   depends_on = [null_resource.wait_for_infracore]
