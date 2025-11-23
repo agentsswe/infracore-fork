@@ -169,8 +169,10 @@ github.com/jinzhu/inflection v1.0.0 h1:K317FqzuhWc8YvSVlFMCCUb36O/S9MCKRDI7QkRKD
 github.com/jinzhu/inflection v1.0.0/go.mod h1:h+uFLlag+Qp1Va5pdKtLDYj+kHp5pxUVkryuEj+Srlc=
 github.com/json-iterator/go v1.1.13-0.20220915233716-71ac16282d12 h1:9Nu54bhS/H/Kgo2/7xNSUuC5G28VR8ljfrLKU2G4IjU=
 github.com/json-iterator/go v1.1.13-0.20220915233716-71ac16282d12/go.mod h1:TBzl5BIHNXfS9+C35ZyJaklL7mLDbgUkcgXzSLa8Tk0=
-github.com/k0sproject/k0smotron v1.9.0 h1:dGXQ8c8bBFJgpU7cC+hC0IWZlKDBCK1j1Tjd+OfjV20=
-github.com/k0sproject/k0smotron v1.9.0/go.mod h1:iQFUhFO6VbAXYywJsrnMQ2C96J4MJ6rd4bOjQYRU2gc=
+github.com/k0sproject/k0smotron v1.10.0 h1:/IAA8rZ3LjGjnXcqTsClCHd3Fl/sPJlZw8lz38UMtKU=
+github.com/k0sproject/k0smotron v1.10.0/go.mod h1:uy50+IOv0SyEHAuAnzNA2oVKHhmVmE7V1N8k2J9L5Kc=
+github.com/k0sproject/version v0.6.0 h1:Wi8wu9j+H36+okIQA47o/YHbzNpKeIYj8IjGdJOdqsI=
+github.com/k0sproject/version v0.6.0/go.mod h1:5/7Js62gDCLBP6mEs0mUcYEEkYneM5qXDKN/hyFlQTM=
 github.com/kisielk/errcheck v1.5.0/go.mod h1:pFxgyoBC7bSaBwPgfKdkLd5X25qrDl4LWUI2bnpBCr8=
 github.com/kisielk/gotool v1.0.0/go.mod h1:XhKaO+MFFWcvkIS/tQcRk01m1F5IRFswLeQ+oQHNcck=
 github.com/klauspost/compress v1.18.1 h1:bcSGx7UbpBqMChDtsF28Lw6v/G94LPrrbMbdC3JH2co=

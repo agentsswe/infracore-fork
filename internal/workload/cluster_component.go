@@ -111,9 +111,10 @@ func (c *clusterComponent) buildControlPlane(name, namespace string, replicas in
 				Type: "emptyDir",
 			},
 			Service: kmapi.ServiceSpec{
-				Type:             corev1.ServiceTypeNodePort,
-				APIPort:          apiPort,
-				KonnectivityPort: konnectivityPort,
+				Type:                  corev1.ServiceTypeNodePort,
+				APIPort:               apiPort,
+				KonnectivityPort:      konnectivityPort,
+				ExternalTrafficPolicy: corev1.ServiceExternalTrafficPolicyLocal,
 			},
 			ExternalAddress: externalAddress,
 			K0sConfig:       k0sConfig,

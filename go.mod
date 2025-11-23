@@ -10,7 +10,7 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.3.0
 	github.com/google/uuid v1.6.0
 	github.com/infradohq/headscale-operator v0.2.1
-	github.com/k0sproject/k0smotron v1.9.0
+	github.com/k0sproject/k0smotron v1.10.0
 	github.com/spf13/viper v1.21.0
 	github.com/traefik/traefik/v3 v3.6.1
 	github.com/uptrace/bun v1.2.15
@@ -88,6 +88,7 @@ require (
 	github.com/http-wasm/http-wasm-host-go v0.7.0 // indirect
 	github.com/jinzhu/inflection v1.0.0 // indirect
 	github.com/json-iterator/go v1.1.13-0.20220915233716-71ac16282d12 // indirect
+	github.com/k0sproject/version v0.6.0 // indirect
 	github.com/klauspost/compress v1.18.1 // indirect
 	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
 	github.com/leodido/go-urn v1.4.0 // indirect
