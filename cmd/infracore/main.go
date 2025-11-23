@@ -111,6 +111,9 @@ func main() {
 		logger.Fatal("Failed to initialize Headscale service", zap.Error(err))
 	}
 
+	// Initialize k0s token service
+	k0sTokenService := service.NewK0sTokenService(k8sClientBuilder, logger)
+
 	// Initialize CIDR validator
 	cidrValidator, err := service.NewCIDRValidator(cfg.Cluster.AllowedCIDRs)
 	if err != nil {
@@ -141,7 +144,7 @@ func main() {
 	userHandler := handler.NewUserHandler(userService, logger)
 	workspaceHandler := handler.NewWorkspaceHandler(workspaceService, logger)
 	regionHandler := handler.NewRegionHandler(regionService, logger)
-	clusterHandler := handler.NewClusterHandler(clusterRepo, clusterService, clusterPlanRepo, userRepo, headscaleService, logger)
+	clusterHandler := handler.NewClusterHandler(clusterRepo, clusterService, clusterPlanRepo, userRepo, headscaleService, k0sTokenService, logger)
 	planHandler := handler.NewPlanHandler(planService, logger)
 	clusterVersionHandler := handler.NewClusterVersionHandler(clusterVersionService, logger)
 

@@ -21,6 +21,7 @@ type ClusterHandler struct {
 	clusterPlanRepo domain.ClusterPlanRepository
 	userRepo        domain.UserRepository
 	headscaleSvc    *service.HeadscaleService
+	k0sTokenSvc     *service.K0sTokenService
 	logger          *zap.Logger
 }
 
@@ -30,6 +31,7 @@ func NewClusterHandler(
 	clusterPlanRepo domain.ClusterPlanRepository,
 	userRepo domain.UserRepository,
 	headscaleSvc *service.HeadscaleService,
+	k0sTokenSvc *service.K0sTokenService,
 	logger *zap.Logger,
 ) *ClusterHandler {
 	return &ClusterHandler{
@@ -38,6 +40,7 @@ func NewClusterHandler(
 		clusterPlanRepo: clusterPlanRepo,
 		userRepo:        userRepo,
 		headscaleSvc:    headscaleSvc,
+		k0sTokenSvc:     k0sTokenSvc,
 		logger:          logger,
 	}
 }
@@ -51,11 +54,11 @@ type createClusterRequest struct {
 }
 
 var (
-	errCreateClusterPayloadInvalid  = errors.New("invalid payload")
-	errCreateClusterPlanUUID        = errors.New("invalid cluster plan uuid")
-	errCreateClusterVersionUUID     = errors.New("invalid version uuid")
-	errCreateClusterPodCIDR         = errors.New("invalid pod cidr")
-	errCreateClusterServiceCIDR     = errors.New("invalid service cidr")
+	errCreateClusterPayloadInvalid = errors.New("invalid payload")
+	errCreateClusterPlanUUID       = errors.New("invalid cluster plan uuid")
+	errCreateClusterVersionUUID    = errors.New("invalid version uuid")
+	errCreateClusterPodCIDR        = errors.New("invalid pod cidr")
+	errCreateClusterServiceCIDR    = errors.New("invalid service cidr")
 )
 
 // ListClusters lists clusters for a specific workspace. Workspace UUID must be
@@ -222,14 +225,14 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 			logger.Warn("Invalid pod CIDR in payload",
 				zap.String("workspace_uuid", workspaceUUID.String()),
 				zap.Error(err))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pod cidr"})
-	case errors.Is(err, errCreateClusterServiceCIDR):
-		logger.Warn("Invalid service CIDR in payload",
-			zap.String("workspace_uuid", workspaceUUID.String()),
-			zap.Error(err))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid service cidr"})
-	default:
-		logger.Error("Unexpected error decoding create cluster payload", zap.Error(err))
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pod cidr"})
+		case errors.Is(err, errCreateClusterServiceCIDR):
+			logger.Warn("Invalid service CIDR in payload",
+				zap.String("workspace_uuid", workspaceUUID.String()),
+				zap.Error(err))
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid service cidr"})
+		default:
+			logger.Error("Unexpected error decoding create cluster payload", zap.Error(err))
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
 		}
 
@@ -445,9 +448,6 @@ func (h *ClusterHandler) DeleteCluster(c *gin.Context) {
 
 type createJoinTokenRequest struct {
 	Expiration string `binding:"required" json:"expiration"`
-	KeyName    string `binding:"required" json:"key_name"`
-	Reusable   bool   `json:"reusable"`
-	Ephemeral  bool   `json:"ephemeral"`
 }
 
 // CreateJoinToken creates a Headscale preauth key for a cluster.
@@ -548,40 +548,103 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 	// Use cluster UUID as namespace - each cluster has its own Headscale instance
 	namespace := cluster.UUID.String()
 
-	// Create the preauth key via Headscale operator
-	secretName, err := h.headscaleSvc.CreatePreAuthKey(c.Request.Context(), cluster, namespace, req.KeyName, cluster.SeedCluster.Slug, expirationDuration, req.Reusable, req.Ephemeral)
+	// Constants for token properties
+	const (
+		reusable  = true
+		ephemeral = true
+	)
+
+	// Generate token name based on cluster name
+	tokenName := cluster.Name + "-token"
+
+	// Create the Headscale preauth key first
+	headscaleSecretName, err := h.headscaleSvc.CreatePreAuthKey(
+		c.Request.Context(),
+		cluster,
+		namespace,
+		tokenName,
+		cluster.SeedCluster.Slug,
+		expirationDuration,
+		reusable,
+		ephemeral,
+	)
 	if err != nil {
-		logger.Error("Failed to create join token",
+		logger.Error("Failed to create Headscale preauth key",
 			zap.String("cluster_uuid", clusterUUID.String()),
 			zap.String("cluster_name", cluster.Name),
 			zap.String("namespace", namespace),
-			zap.String("key_name", req.KeyName),
+			zap.String("token_name", tokenName),
 			zap.String("seed_cluster_slug", cluster.SeedCluster.Slug),
 			zap.String("expiration", req.Expiration),
-			zap.Bool("reusable", req.Reusable),
-			zap.Bool("ephemeral", req.Ephemeral),
 			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create join token"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create Headscale token"})
 
 		return
 	}
 
-	logger.Info("Join token created successfully",
+	// Create the k0s join token
+	k0sTokenName, err := h.k0sTokenSvc.CreateJoinToken(
+		c.Request.Context(),
+		cluster,
+		namespace,
+		tokenName,
+		cluster.SeedCluster.Slug,
+		expirationDuration,
+	)
+	if err != nil {
+		logger.Error("Failed to create k0s join token",
+			zap.String("cluster_uuid", clusterUUID.String()),
+			zap.String("cluster_name", cluster.Name),
+			zap.String("namespace", namespace),
+			zap.String("token_name", tokenName),
+			zap.String("seed_cluster_slug", cluster.SeedCluster.Slug),
+			zap.String("expiration", req.Expiration),
+			zap.Error(err))
+
+		// Attempt to cleanup the Headscale token that was already created
+		cleanupErr := h.headscaleSvc.DeletePreAuthKey(
+			c.Request.Context(),
+			namespace,
+			tokenName,
+			cluster.SeedCluster.Slug,
+		)
+		if cleanupErr != nil {
+			logger.Error("Failed to cleanup Headscale token after k0s token creation failure",
+				zap.String("cluster_uuid", clusterUUID.String()),
+				zap.String("namespace", namespace),
+				zap.String("token_name", tokenName),
+				zap.Error(cleanupErr))
+			// Note: We continue with the original error despite cleanup failure
+		} else {
+			logger.Info("Successfully cleaned up Headscale token after k0s token creation failure",
+				zap.String("cluster_uuid", clusterUUID.String()),
+				zap.String("namespace", namespace),
+				zap.String("token_name", tokenName))
+		}
+
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create k0s token"})
+
+		return
+	}
+
+	logger.Info("Join tokens created successfully",
 		zap.String("cluster_uuid", clusterUUID.String()),
 		zap.String("cluster_name", cluster.Name),
 		zap.String("namespace", namespace),
 		zap.String("user_uuid", userUUID.String()),
-		zap.String("key_name", req.KeyName),
+		zap.String("token_name", tokenName),
 		zap.String("expiration", req.Expiration),
-		zap.Bool("reusable", req.Reusable),
-		zap.Bool("ephemeral", req.Ephemeral),
-		zap.String("secret_name", secretName))
+		zap.String("headscale_secret_name", headscaleSecretName),
+		zap.String("k0s_token_name", k0sTokenName))
 
 	c.JSON(http.StatusCreated, gin.H{
-		"secret_name": secretName,
-		"namespace":   namespace,
-		"expiration":  req.Expiration,
-		"message":     fmt.Sprintf("PreAuth key created. Retrieve from secret '%s' in namespace '%s'", secretName, namespace),
+		"headscale_secret_name": headscaleSecretName,
+		"k0s_token_name":        k0sTokenName,
+		"namespace":             namespace,
+		"expiration":            req.Expiration,
+		"reusable":              reusable,
+		"ephemeral":             ephemeral,
+		"message":               fmt.Sprintf("Tokens created in namespace '%s'", namespace),
 	})
 }
 

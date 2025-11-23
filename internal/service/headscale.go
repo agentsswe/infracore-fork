@@ -183,3 +183,54 @@ func (s *HeadscaleService) CreatePreAuthKey(ctx context.Context, cluster *domain
 	// Return the secret name where the key will be stored
 	return secretName, nil
 }
+
+// DeletePreAuthKey deletes a HeadscalePreAuthKey CR.
+// This is used for cleanup when token creation fails partially.
+func (s *HeadscaleService) DeletePreAuthKey(ctx context.Context, namespace, keyName, seedClusterSlug string) error {
+	if namespace == "" {
+		return errNamespaceRequired
+	}
+
+	// Build a dynamic client for the seed cluster
+	dynamicClient, err := s.k8sClientBuilder.BuildDynamicClient(ctx, seedClusterSlug)
+	if err != nil {
+		s.logger.Error("Failed to build dynamic client for seed cluster",
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return fmt.Errorf("failed to build dynamic client for seed cluster: %w", err)
+	}
+
+	preAuthKey := &headscalev1beta1.HeadscalePreAuthKey{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      keyName,
+			Namespace: namespace,
+		},
+	}
+
+	err = dynamicClient.Delete(ctx, preAuthKey)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			s.logger.Debug("HeadscalePreAuthKey not found during deletion, already cleaned up",
+				zap.String("key_name", keyName),
+				zap.String("namespace", namespace))
+
+			return nil
+		}
+
+		s.logger.Error("Failed to delete HeadscalePreAuthKey",
+			zap.String("key_name", keyName),
+			zap.String("namespace", namespace),
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return fmt.Errorf("failed to delete headscale preauth key: %w", err)
+	}
+
+	s.logger.Info("Successfully deleted HeadscalePreAuthKey",
+		zap.String("key_name", keyName),
+		zap.String("namespace", namespace),
+		zap.String("seed_cluster_slug", seedClusterSlug))
+
+	return nil
+}

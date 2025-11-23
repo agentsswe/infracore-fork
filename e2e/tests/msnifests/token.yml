@@ -6,8 +6,8 @@ spec:
   headscaleRef: headscale
   headscaleUserRef: root
   expiration: "24h"
-  reusable: true
-  ephemeral: false
+  reusable: true  # const
+  ephemeral: true  # const
 ---
 apiVersion: k0smotron.io/v1beta1
 kind: JoinTokenRequest
