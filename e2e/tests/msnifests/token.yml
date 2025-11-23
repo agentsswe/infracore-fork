@@ -1,0 +1,20 @@
+apiVersion: headscale.infrado.cloud/v1beta1
+kind: HeadscalePreAuthKey
+metadata:
+  name: test 
+spec:
+  headscaleRef: headscale
+  headscaleUserRef: root
+  expiration: "24h"
+  reusable: true
+  ephemeral: false
+---
+apiVersion: k0smotron.io/v1beta1
+kind: JoinTokenRequest
+metadata:
+  name: my-token
+spec:
+  clusterRef:
+    name: test
+    namespace: CLUSTER_UUID_PLACEHOLDER 
+  expiry: 24h
