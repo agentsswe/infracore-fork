@@ -34,8 +34,8 @@ func newHeadscaleComponent(cfg *config.Config, runtimeClient kubernetes.Interfac
 }
 
 func (c *headscaleComponent) Compose(cluster *domain.Cluster, seedCluster *domain.SeedCluster) ([]client.Object, error) {
-	namespace := domain.GetClusterNamespace(cluster.UUID)
-	headscaleHost := domain.GetHeadscaleHost(cluster.UUID, seedCluster.Slug, seedCluster.Region.Slug, c.cfg.Kubernetes.Workload.Headscale.DomainTemplate)
+	namespace := cluster.GetNamespace()
+	headscaleHost := domain.GetHeadscaleHost(cluster, seedCluster.Region.Slug, c.cfg.Kubernetes.Workload.Headscale.DomainTemplate)
 
 	headscale := c.buildHeadscale(namespace, headscaleHost)
 	user := c.buildHeadscaleUser(namespace, cluster)

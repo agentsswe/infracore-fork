@@ -33,7 +33,7 @@ func (c *secretCopierComponent) Compose(cluster *domain.Cluster, _ *domain.SeedC
 		return nil, nil
 	}
 
-	targetNamespace := domain.GetClusterNamespace(cluster.UUID)
+	targetNamespace := cluster.GetNamespace()
 	runtimeNamespace := getCurrentNamespace()
 
 	copies := make([]client.Object, 0, len(c.secretNames))

@@ -332,3 +332,40 @@ func (s *HeadscaleService) PreAuthKeyExists(ctx context.Context, namespace, keyN
 
 	return true, nil
 }
+
+// ListPreAuthKeys lists all HeadscalePreAuthKey CRs in the given namespace.
+func (s *HeadscaleService) ListPreAuthKeys(ctx context.Context, namespace, seedClusterSlug string) (*headscalev1beta1.HeadscalePreAuthKeyList, error) {
+	if namespace == "" {
+		return nil, errNamespaceRequired
+	}
+
+	dynamicClient, err := s.k8sClientBuilder.BuildDynamicClient(ctx, seedClusterSlug)
+	if err != nil {
+		s.logger.Error("Failed to build dynamic client for seed cluster",
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to build dynamic client for seed cluster: %w", err)
+	}
+
+	preAuthKeyList := &headscalev1beta1.HeadscalePreAuthKeyList{}
+
+	err = dynamicClient.List(ctx, preAuthKeyList, &client.ListOptions{
+		Namespace: namespace,
+	})
+	if err != nil {
+		s.logger.Error("Failed to list HeadscalePreAuthKeys",
+			zap.String("namespace", namespace),
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to list headscale preauth keys: %w", err)
+	}
+
+	s.logger.Debug("Successfully listed HeadscalePreAuthKeys",
+		zap.String("namespace", namespace),
+		zap.String("seed_cluster_slug", seedClusterSlug),
+		zap.Int("count", len(preAuthKeyList.Items)))
+
+	return preAuthKeyList, nil
+}

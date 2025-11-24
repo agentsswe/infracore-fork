@@ -3,8 +3,6 @@ package domain
 import (
 	"errors"
 	"fmt"
-
-	"github.com/google/uuid"
 )
 
 var (
@@ -16,9 +14,9 @@ var (
 
 // GetHeadscaleHost generates the Headscale host (without protocol) for a given cluster.
 // The namespace is derived from the cluster UUID (lowercased).
-func GetHeadscaleHost(clusterUUID uuid.UUID, seedClusterSlug, regionSlug, domainTemplate string) string {
-	namespace := GetClusterNamespace(clusterUUID)
-	hostSuffix := fmt.Sprintf(domainTemplate, seedClusterSlug, regionSlug)
+func GetHeadscaleHost(cluster *Cluster, regionSlug, domainTemplate string) string {
+	namespace := cluster.GetNamespace()
+	hostSuffix := fmt.Sprintf(domainTemplate, cluster.SeedCluster.Slug, regionSlug)
 
 	return fmt.Sprintf("%s.%s", namespace, hostSuffix)
 }
@@ -42,7 +40,7 @@ func RenderHeadscaleURL(cluster *Cluster, region *Region, domainTemplate string)
 		return "", errHeadscaleDomainTemplateEmpty
 	}
 
-	host := GetHeadscaleHost(cluster.UUID, cluster.SeedCluster.Slug, region.Slug, domainTemplate)
+	host := GetHeadscaleHost(cluster, region.Slug, domainTemplate)
 
 	return "https://" + host, nil
 }

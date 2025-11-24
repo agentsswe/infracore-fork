@@ -562,7 +562,7 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 	}
 
 	// Use cluster UUID as namespace (lowercased) - each cluster has its own Headscale instance
-	namespace := domain.GetClusterNamespace(cluster.UUID)
+	namespace := cluster.GetNamespace()
 
 	// Generate distinct token names for Headscale and k0s to avoid secret name conflicts
 	// Use user-provided name as base
@@ -692,7 +692,7 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 		return
 	}
 
-	namespace := domain.GetClusterNamespace(cluster.UUID)
+	namespace := cluster.GetNamespace()
 	headscaleTokenName := h.getHeadscaleTokenName(tokenName)
 	k0sTokenName := h.getK0sTokenName(tokenName)
 	seedSlug := cluster.SeedCluster.Slug
@@ -753,6 +753,128 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 		"token":        encoded,
 		"version":      envelope.Version,
 	})
+}
+
+// ListJoinTokens lists all join tokens for a specific cluster by listing HeadscalePreAuthKey CRs.
+// Returns token names (without the -headscale-token suffix) and their expiration times.
+func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
+	requestID := c.GetString("request_id")
+	logger := h.logger.With(zap.String("request_id", requestID))
+
+	region, err := getRegionFromContext(c)
+	if err != nil {
+		logger.Error("Failed to load region from context", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		return
+	}
+
+	logger = logger.With(zap.String("region_uuid", region.UUID.String()))
+
+	clusterUUID, err := getUUIDParam(c, "uuid")
+	if err != nil {
+		h.handleUUIDParamError(c, logger, err, "uuid")
+
+		return
+	}
+
+	logger.Debug("Processing list join tokens request",
+		zap.String("cluster_uuid", clusterUUID.String()))
+
+	userUUID, err := getUserUUIDFromContext(c)
+	if err != nil {
+		logger.Error("Failed to load user UUID from context", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		return
+	}
+
+	workspaceUUID, err := getUUIDParam(c, "workspace_uuid")
+	if err != nil {
+		h.handleUUIDParamError(c, logger, err, "workspace_uuid")
+
+		return
+	}
+
+	membershipErr := h.userRepo.EnsureWorkspaceMembership(c.Request.Context(), userUUID, workspaceUUID)
+	if membershipErr != nil {
+		if errors.Is(membershipErr, domain.ErrForbidden) {
+			logger.Warn("User does not have access to cluster",
+				zap.String("user_uuid", userUUID.String()),
+				zap.String("cluster_uuid", clusterUUID.String()))
+			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+
+			return
+		}
+
+		logger.Error("Failed to check user cluster access", zap.Error(membershipErr))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+
+		return
+	}
+
+	cluster, err := h.clusterRepo.FindByUUID(c.Request.Context(), clusterUUID)
+	if err != nil {
+		if errors.Is(err, domain.ErrClusterNotFound) {
+			logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
+			c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+
+			return
+		}
+
+		logger.Error("Failed to find cluster", zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+
+		return
+	}
+
+	if cluster.SeedCluster == nil {
+		logger.Error("Cluster missing seed cluster reference",
+			zap.String("cluster_uuid", cluster.UUID.String()))
+		c.JSON(http.StatusConflict, gin.H{"error": "cluster not yet placed on a seed"})
+
+		return
+	}
+
+	namespace := cluster.GetNamespace()
+	seedSlug := cluster.SeedCluster.Slug
+
+	preAuthKeyList, err := h.headscaleSvc.ListPreAuthKeys(c.Request.Context(), namespace, seedSlug)
+	if err != nil {
+		logger.Error("Failed to list preauth keys",
+			zap.String("cluster_uuid", clusterUUID.String()),
+			zap.String("namespace", namespace),
+			zap.Error(err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list join tokens"})
+
+		return
+	}
+
+	tokens := make([]gin.H, 0, len(preAuthKeyList.Items))
+	for _, key := range preAuthKeyList.Items {
+		// Extract the user-provided token name by removing the -headscale-token suffix
+		tokenName := h.extractTokenName(key.Name)
+		if tokenName == "" {
+			// Skip tokens that don't match our naming convention
+			logger.Warn("Skipping token with unexpected name format",
+				zap.String("token_name", key.Name))
+
+			continue
+		}
+
+		tokens = append(tokens, gin.H{
+			"name":       tokenName,
+			"expiration": key.Spec.Expiration,
+			"created_at": key.CreationTimestamp.Time,
+		})
+	}
+
+	logger.Info("Join tokens listed successfully",
+		zap.String("cluster_uuid", clusterUUID.String()),
+		zap.String("user_uuid", userUUID.String()),
+		zap.Int("count", len(tokens)))
+
+	c.JSON(http.StatusOK, gin.H{"tokens": tokens})
 }
 
 func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterPhase string, headscaleUserCreated bool) gin.H {
@@ -940,6 +1062,23 @@ func (h *ClusterHandler) getHeadscaleTokenName(tokenName string) string {
 // getK0sTokenName returns the standardized name for a k0s join token based on the user-provided token name.
 func (h *ClusterHandler) getK0sTokenName(tokenName string) string {
 	return tokenName + "-k0s-token"
+}
+
+// extractTokenName extracts the user-provided token name from a Headscale token name.
+// Returns empty string if the name doesn't match the expected format.
+func (h *ClusterHandler) extractTokenName(headscaleTokenName string) string {
+	suffix := "-headscale-token"
+	if len(headscaleTokenName) <= len(suffix) {
+		return ""
+	}
+
+	// Check if the name ends with the expected suffix
+	if headscaleTokenName[len(headscaleTokenName)-len(suffix):] != suffix {
+		return ""
+	}
+
+	// Return the name without the suffix
+	return headscaleTokenName[:len(headscaleTokenName)-len(suffix)]
 }
 
 func (h *ClusterHandler) fetchHeadscaleToken(ctx context.Context, logger *zap.Logger, namespace, tokenName, seedSlug string, clusterUUID uuid.UUID) (string, error) {

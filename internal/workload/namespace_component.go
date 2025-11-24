@@ -14,7 +14,7 @@ func newNamespaceComponent() ComponentComposer {
 }
 
 func (n *namespaceComponent) Compose(cluster *domain.Cluster, seedCluster *domain.SeedCluster) ([]client.Object, error) {
-	namespace := domain.GetClusterNamespace(cluster.UUID)
+	namespace := cluster.GetNamespace()
 
 	ns := &corev1.Namespace{
 		TypeMeta: metav1.TypeMeta{

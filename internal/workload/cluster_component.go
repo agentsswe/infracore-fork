@@ -24,7 +24,7 @@ func newClusterComponent(cfg *config.Config) ComponentComposer {
 }
 
 func (c *clusterComponent) Compose(cluster *domain.Cluster, seedCluster *domain.SeedCluster) ([]client.Object, error) {
-	namespace := domain.GetClusterNamespace(cluster.UUID)
+	namespace := cluster.GetNamespace()
 	clusterUUIDLowerCase := namespace
 	podCIDR := cluster.PodCIDR
 	serviceCIDR := cluster.ServiceCIDR

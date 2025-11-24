@@ -95,7 +95,8 @@ func NewServer(
 				protectedRegion.GET("/workspaces/:workspace_uuid/clusters", clusterHandler.ListClusters)
 				protectedRegion.DELETE("/workspaces/:workspace_uuid/clusters/:uuid", clusterHandler.DeleteCluster)
 				protectedRegion.POST("/workspaces/:workspace_uuid/clusters/:uuid/join-token", clusterHandler.CreateJoinToken)
-				protectedRegion.GET("/workspaces/:workspace_uuid/clusters/:uuid/join-token", clusterHandler.GetJoinToken)
+				protectedRegion.GET("/workspaces/:workspace_uuid/clusters/:uuid/join-token/:token_name", clusterHandler.GetJoinToken)
+				protectedRegion.GET("/workspaces/:workspace_uuid/clusters/:uuid/join-tokens", clusterHandler.ListJoinTokens)
 			}
 		}
 	}
