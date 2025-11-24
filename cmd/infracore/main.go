@@ -144,7 +144,16 @@ func main() {
 	userHandler := handler.NewUserHandler(userService, logger)
 	workspaceHandler := handler.NewWorkspaceHandler(workspaceService, logger)
 	regionHandler := handler.NewRegionHandler(regionService, logger)
-	clusterHandler := handler.NewClusterHandler(clusterRepo, clusterService, clusterPlanRepo, userRepo, headscaleService, k0sTokenService, logger)
+	clusterHandler := handler.NewClusterHandler(
+		clusterRepo,
+		clusterService,
+		clusterPlanRepo,
+		userRepo,
+		headscaleService,
+		k0sTokenService,
+		cfg.Kubernetes.Workload.Headscale.DomainTemplate,
+		logger,
+	)
 	planHandler := handler.NewPlanHandler(planService, logger)
 	clusterVersionHandler := handler.NewClusterVersionHandler(clusterVersionService, logger)
 

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -49,6 +50,12 @@ func (c *Cluster) ResourceRequirements() (uint64, uint64, uint64) {
 // IsPlaced returns true if the cluster has been placed on a seed.
 func (c *Cluster) IsPlaced() bool {
 	return c.SeedClusterUUID != uuid.Nil
+}
+
+// GetClusterNamespace returns the namespace for a cluster's resources.
+// The namespace is the cluster UUID lowercased.
+func GetClusterNamespace(clusterUUID uuid.UUID) string {
+	return strings.ToLower(clusterUUID.String())
 }
 
 // ClusterQueryOptions defines optional flags for cluster lookups.

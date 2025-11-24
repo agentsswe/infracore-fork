@@ -1,8 +1,6 @@
 package workload
 
 import (
-	"strings"
-
 	"github.com/infradohq/infracore/internal/domain"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -15,8 +13,8 @@ func newNamespaceComponent() ComponentComposer {
 	return &namespaceComponent{}
 }
 
-func (c *namespaceComponent) Compose(cluster *domain.Cluster, _ *domain.SeedCluster) ([]client.Object, error) {
-	namespace := strings.ToLower(cluster.UUID.String())
+func (n *namespaceComponent) Compose(cluster *domain.Cluster, seedCluster *domain.SeedCluster) ([]client.Object, error) {
+	namespace := domain.GetClusterNamespace(cluster.UUID)
 
 	ns := &corev1.Namespace{
 		TypeMeta: metav1.TypeMeta{

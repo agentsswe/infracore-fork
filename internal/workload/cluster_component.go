@@ -2,7 +2,6 @@ package workload
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/infradohq/infracore/internal/config"
 	"github.com/infradohq/infracore/internal/domain"
@@ -25,7 +24,7 @@ func newClusterComponent(cfg *config.Config) ComponentComposer {
 }
 
 func (c *clusterComponent) Compose(cluster *domain.Cluster, seedCluster *domain.SeedCluster) ([]client.Object, error) {
-	namespace := strings.ToLower(cluster.UUID.String())
+	namespace := domain.GetClusterNamespace(cluster.UUID)
 	clusterUUIDLowerCase := namespace
 	podCIDR := cluster.PodCIDR
 	serviceCIDR := cluster.ServiceCIDR

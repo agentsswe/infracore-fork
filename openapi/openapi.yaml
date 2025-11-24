@@ -635,6 +635,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+        - Clusters
+      summary: Retrieve the combined join token bundle for a cluster
+      description: |
+        Returns a single base64 string that embeds both the Headscale pre-auth token and
+        the k0s worker join token. Clients must base64-decode the string and parse the
+        JSON payload to extract the individual tokens and connection metadata.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Join token bundle retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinTokenBundleResponse'
+        '202':
+          description: Token bundle is not ready yet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Invalid workspace or cluster identifier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Authorization failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: User is not a member of the workspace
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Cluster not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     BearerAuth:
@@ -1029,3 +1082,25 @@ components:
       required:
         - token
         - expiration_seconds
+    JoinTokenBundleResponse:
+      type: object
+      description: |
+        Response returned by the join token GET endpoint. The `token` field is a base64-encoded
+        JSON envelope that contains the Headscale login URL and token plus the k0s worker join token.
+      properties:
+        cluster_uuid:
+          type: string
+          format: uuid
+          description: Cluster identifier the token bundle belongs to.
+        token:
+          type: string
+          description: Base64-encoded JSON envelope that contains Headscale and k0s tokens.
+          example: eyJ2ZXJzaW9uIjoxLCJjbHVzdGVyX3V1aWQiOiIuLi4ifQ==
+        version:
+          type: integer
+          minimum: 1
+          description: Version of the encoded envelope. Clients should use this for forward compatibility.
+      required:
+        - cluster_uuid
+        - token
+        - version

@@ -15,9 +15,14 @@ import (
 )
 
 var (
-	errClusterNil        = errors.New("cluster cannot be nil")
-	errNamespaceRequired = errors.New("namespace is required")
+	errClusterNil              = errors.New("cluster cannot be nil")
+	errNamespaceRequired       = errors.New("namespace is required")
+	errHeadscaleSecretRequired = errors.New("headscale secret name is required")
+	errHeadscaleSecretMissing  = errors.New("headscale secret missing key data")
 )
+
+// ErrHeadscaleKeyNotReady indicates that the Headscale preauth key secret is not yet available.
+var ErrHeadscaleKeyNotReady = errors.New("headscale preauth key not ready")
 
 // HeadscaleService handles Headscale user and preauth key lifecycle operations via Kubernetes CRDs.
 // Each cluster gets its own Headscale resources in its own namespace (cluster.UUID.String()).
@@ -233,4 +238,97 @@ func (s *HeadscaleService) DeletePreAuthKey(ctx context.Context, namespace, keyN
 		zap.String("seed_cluster_slug", seedClusterSlug))
 
 	return nil
+}
+
+// GetPreAuthKeyValue fetches the Headscale pre-auth key Secret and returns the decoded key value.
+func (s *HeadscaleService) GetPreAuthKeyValue(ctx context.Context, namespace, secretName, seedClusterSlug string) (string, error) {
+	if namespace == "" {
+		return "", errNamespaceRequired
+	}
+
+	if secretName == "" {
+		return "", errHeadscaleSecretRequired
+	}
+
+	clientset, err := s.k8sClientBuilder.BuildClientset(ctx, seedClusterSlug)
+	if err != nil {
+		s.logger.Error("Failed to build clientset for seed cluster",
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return "", fmt.Errorf("failed to build clientset for seed cluster: %w", err)
+	}
+
+	secret, err := clientset.CoreV1().Secrets(namespace).Get(ctx, secretName, metav1.GetOptions{})
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			s.logger.Debug("Headscale preauth secret not found yet",
+				zap.String("namespace", namespace),
+				zap.String("secret_name", secretName),
+				zap.String("seed_cluster_slug", seedClusterSlug))
+
+			return "", ErrHeadscaleKeyNotReady
+		}
+
+		s.logger.Error("Failed to fetch Headscale preauth secret",
+			zap.String("namespace", namespace),
+			zap.String("secret_name", secretName),
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return "", fmt.Errorf("failed to fetch headscale preauth secret %s/%s: %w", namespace, secretName, err)
+	}
+
+	keyData, ok := secret.Data["key"]
+	if !ok || len(keyData) == 0 {
+		s.logger.Error("Headscale preauth secret missing key data",
+			zap.String("namespace", namespace),
+			zap.String("secret_name", secretName))
+
+		return "", errHeadscaleSecretMissing
+	}
+
+	return string(keyData), nil
+}
+
+// PreAuthKeyExists checks whether the HeadscalePreAuthKey CR already exists for the given namespace/token.
+func (s *HeadscaleService) PreAuthKeyExists(ctx context.Context, namespace, keyName, seedClusterSlug string) (bool, error) {
+	if namespace == "" {
+		return false, errNamespaceRequired
+	}
+
+	if keyName == "" {
+		return false, errHeadscaleSecretRequired
+	}
+
+	dynamicClient, err := s.k8sClientBuilder.BuildDynamicClient(ctx, seedClusterSlug)
+	if err != nil {
+		s.logger.Error("Failed to build dynamic client for seed cluster",
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return false, fmt.Errorf("failed to build dynamic client for seed cluster: %w", err)
+	}
+
+	preAuthKey := &headscalev1beta1.HeadscalePreAuthKey{}
+
+	err = dynamicClient.Get(ctx, client.ObjectKey{
+		Namespace: namespace,
+		Name:      keyName,
+	}, preAuthKey)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
+
+		s.logger.Error("Failed to check HeadscalePreAuthKey existence",
+			zap.String("namespace", namespace),
+			zap.String("key_name", keyName),
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return false, fmt.Errorf("failed to check headscale preauth key existence: %w", err)
+	}
+
+	return true, nil
 }

@@ -2,7 +2,6 @@ package workload
 
 import (
 	"fmt"
-	"strings"
 
 	headscalev1beta1 "github.com/infradohq/headscale-operator/api/v1beta1"
 	"github.com/infradohq/infracore/internal/config"
@@ -35,8 +34,8 @@ func newHeadscaleComponent(cfg *config.Config, runtimeClient kubernetes.Interfac
 }
 
 func (c *headscaleComponent) Compose(cluster *domain.Cluster, seedCluster *domain.SeedCluster) ([]client.Object, error) {
-	namespace := strings.ToLower(cluster.UUID.String())
-	headscaleHost := fmt.Sprintf("%s.%s", namespace, fmt.Sprintf(c.cfg.Kubernetes.Workload.Headscale.DomainTemplate, seedCluster.Slug, seedCluster.Region.Slug))
+	namespace := domain.GetClusterNamespace(cluster.UUID)
+	headscaleHost := domain.GetHeadscaleHost(cluster.UUID, seedCluster.Slug, seedCluster.Region.Slug, c.cfg.Kubernetes.Workload.Headscale.DomainTemplate)
 
 	headscale := c.buildHeadscale(namespace, headscaleHost)
 	user := c.buildHeadscaleUser(namespace, cluster)

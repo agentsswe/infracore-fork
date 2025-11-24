@@ -11,13 +11,18 @@ import (
 	"go.uber.org/zap"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 var (
 	errK0sClusterNil        = errors.New("cluster cannot be nil")
 	errK0sNamespaceRequired = errors.New("namespace is required")
 	errK0sTokenNameRequired = errors.New("token name is required")
+	errK0sSecretMissing     = errors.New("k0s token secret missing token data")
 )
+
+// ErrK0sJoinTokenNotReady indicates that the k0s join token secret has not been created yet.
+var ErrK0sJoinTokenNotReady = errors.New("k0s join token not ready")
 
 // K0sTokenService handles k0s join token lifecycle operations via Kubernetes CRDs.
 type K0sTokenService struct {
@@ -162,4 +167,97 @@ func (s *K0sTokenService) DeleteJoinToken(ctx context.Context, namespace, tokenN
 		zap.String("seed_cluster_slug", seedClusterSlug))
 
 	return nil
+}
+
+// GetJoinTokenValue fetches the k0s join token Secret and returns the decoded token string.
+func (s *K0sTokenService) GetJoinTokenValue(ctx context.Context, namespace, tokenName, seedClusterSlug string) (string, error) {
+	if namespace == "" {
+		return "", errK0sNamespaceRequired
+	}
+
+	if tokenName == "" {
+		return "", errK0sTokenNameRequired
+	}
+
+	clientset, err := s.k8sClientBuilder.BuildClientset(ctx, seedClusterSlug)
+	if err != nil {
+		s.logger.Error("Failed to build clientset for seed cluster",
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return "", fmt.Errorf("failed to build clientset for seed cluster: %w", err)
+	}
+
+	secret, err := clientset.CoreV1().Secrets(namespace).Get(ctx, tokenName, metav1.GetOptions{})
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			s.logger.Debug("k0s join token secret not found yet",
+				zap.String("namespace", namespace),
+				zap.String("token_name", tokenName),
+				zap.String("seed_cluster_slug", seedClusterSlug))
+
+			return "", ErrK0sJoinTokenNotReady
+		}
+
+		s.logger.Error("Failed to fetch k0s join token secret",
+			zap.String("namespace", namespace),
+			zap.String("token_name", tokenName),
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return "", fmt.Errorf("failed to fetch k0s join token secret %s/%s: %w", namespace, tokenName, err)
+	}
+
+	tokenData, ok := secret.Data["token"]
+	if !ok || len(tokenData) == 0 {
+		s.logger.Error("k0s join token secret missing token data",
+			zap.String("namespace", namespace),
+			zap.String("token_name", tokenName))
+
+		return "", errK0sSecretMissing
+	}
+
+	return string(tokenData), nil
+}
+
+// JoinTokenExists checks whether a JoinTokenRequest CR exists for the given namespace/token.
+func (s *K0sTokenService) JoinTokenExists(ctx context.Context, namespace, tokenName, seedClusterSlug string) (bool, error) {
+	if namespace == "" {
+		return false, errK0sNamespaceRequired
+	}
+
+	if tokenName == "" {
+		return false, errK0sTokenNameRequired
+	}
+
+	dynamicClient, err := s.k8sClientBuilder.BuildDynamicClient(ctx, seedClusterSlug)
+	if err != nil {
+		s.logger.Error("Failed to build dynamic client for seed cluster",
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return false, fmt.Errorf("failed to build dynamic client for seed cluster: %w", err)
+	}
+
+	joinToken := &kmapi.JoinTokenRequest{}
+
+	err = dynamicClient.Get(ctx, client.ObjectKey{
+		Namespace: namespace,
+		Name:      tokenName,
+	}, joinToken)
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
+
+		s.logger.Error("Failed to check JoinTokenRequest existence",
+			zap.String("namespace", namespace),
+			zap.String("token_name", tokenName),
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return false, fmt.Errorf("failed to check k0s join token existence: %w", err)
+	}
+
+	return true, nil
 }

@@ -95,3 +95,16 @@ func getUUIDParam(c *gin.Context, name string) (uuid.UUID, error) {
 
 	return parsed, nil
 }
+
+func getStringParam(c *gin.Context, name string) (string, error) {
+	raw := strings.TrimSpace(c.Param(name))
+	if raw == "" {
+		return "", &ParamError{
+			Name:  name,
+			Value: raw,
+			Err:   errParamMissing,
+		}
+	}
+
+	return raw, nil
+}
