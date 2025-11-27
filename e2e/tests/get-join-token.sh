@@ -29,12 +29,27 @@ if [ -z "$cluster_uuid" ]; then
   cluster_uuid=$("$SCRIPT_DIR/list-clusters.sh" "$access_token" "$workspace_uuid")
 fi
 
-echo "[get-join-token] Getting join token for cluster $cluster_uuid..." >&2
+echo "[get-join-token] Listing join tokens for cluster $cluster_uuid..." >&2
 
-# Get join token
-response=$(curl -s http://us-east-1.api.infrado.com/v1/workspaces/$workspace_uuid/clusters/$cluster_uuid/join-token \
+# List join tokens
+response=$(curl -s http://us-east-1.api.infrado.com/v1/workspaces/$workspace_uuid/clusters/$cluster_uuid/join-tokens \
+  --header "Authorization: Bearer $access_token")
+
+# Extract the first token name
+token_name=$(echo "$response" | jq -r '.tokens[0].name // empty')
+
+if [ -z "$token_name" ]; then
+  echo "[get-join-token] No tokens found" >&2
+  echo "$response" | jq '.' || echo "$response"
+  exit 1
+fi
+
+echo "[get-join-token] Getting join token: $token_name..." >&2
+
+# Get specific join token
+token_response=$(curl -s http://us-east-1.api.infrado.com/v1/workspaces/$workspace_uuid/clusters/$cluster_uuid/join-token/$token_name \
   --header "Authorization: Bearer $access_token")
 
 # Output the response
-echo "$response" | jq '.' || echo "$response"
+echo "$token_response" | jq '.' || echo "$token_response"
 

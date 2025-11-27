@@ -71,6 +71,9 @@ func (r *clusterRepo) FindByUUID(ctx context.Context, clusterUUID uuid.UUID) (*d
 			return q.Column("uuid", "name", "available")
 		}).
 		Relation("SeedCluster", func(q *bun.SelectQuery) *bun.SelectQuery {
+			return q.Column("uuid", "slug", "region_uuid")
+		}).
+		Relation("SeedCluster.Region", func(q *bun.SelectQuery) *bun.SelectQuery {
 			return q.Column("uuid", "slug")
 		}).
 		Where("cluster.uuid = ?", clusterUUID).

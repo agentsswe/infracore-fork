@@ -41,7 +41,7 @@ response=$(curl -s http://us-east-1.api.infrado.com/v1/workspaces/$workspace_uui
   --header 'Content-Type: application/json' \
   --header "Authorization: Bearer $access_token" \
   --data "{
-  \"key_name\": \"$key_name\",
+  \"name\": \"$key_name\",
   \"expiration\": \"$expiration\"
 }")
 
