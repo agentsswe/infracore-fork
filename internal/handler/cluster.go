@@ -722,8 +722,7 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 	}
 
 	envelope := joinTokenEnvelope{
-		Version:     1,
-		ClusterUUID: cluster.UUID,
+		Version: 1,
 		Headscale: headscaleJoinToken{
 			URL:   headscaleURL,
 			Token: headscaleToken,
@@ -749,9 +748,8 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 		zap.String("user_uuid", userUUID.String()))
 
 	c.JSON(http.StatusOK, gin.H{
-		"cluster_uuid": cluster.UUID,
-		"token":        encoded,
-		"version":      envelope.Version,
+		"token":   encoded,
+		"version": envelope.Version,
 	})
 }
 
@@ -1030,10 +1028,9 @@ func (h *ClusterHandler) renderHeadscaleURL(cluster *domain.Cluster, region *dom
 }
 
 type joinTokenEnvelope struct {
-	Version     int                `json:"version"`
-	ClusterUUID uuid.UUID          `json:"cluster_uuid"`
-	Headscale   headscaleJoinToken `json:"headscale"`
-	K0s         k0sJoinToken       `json:"k0s"`
+	Version   int                `json:"version"`
+	Headscale headscaleJoinToken `json:"headscale"`
+	K0s       k0sJoinToken       `json:"k0s"`
 }
 
 type headscaleJoinToken struct {
