@@ -11,10 +11,10 @@ import (
 	"github.com/infradohq/infracore/internal/domain"
 	"github.com/infradohq/infracore/internal/workload"
 	"github.com/infradohq/infracore/pkg/cidrcollision"
+	cpv1 "github.com/k0sproject/k0smotron/api/controlplane/v1beta1"
 	"go.uber.org/zap"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	clusterv1 "sigs.k8s.io/cluster-api/api/v1beta1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -244,34 +244,41 @@ func (s *ClusterService) CreateCluster(ctx context.Context, cluster *domain.Clus
 	return cluster, nil
 }
 
-// GetClusterPhase retrieves the current phase of a cluster from its CAPI Cluster CRD on the seed cluster.
-// Returns the phase string or empty string if the cluster is not found or not yet created.
-func (s *ClusterService) GetClusterPhase(ctx context.Context, seedClusterSlug string, clusterNamespace string, clusterName string) (string, error) {
+// GetClusterReady retrieves the ready status of a cluster from its K0smotronControlPlane on the seed cluster.
+// Returns true if the control plane is ready, false otherwise.
+func (s *ClusterService) GetClusterReady(ctx context.Context, seedClusterSlug string, clusterNamespace string, clusterName string) (bool, error) {
 	dynamicClient, err := s.k8sClientBuilder.BuildDynamicClient(ctx, seedClusterSlug)
 	if err != nil {
 		s.logger.Error("Failed to build dynamic client for seed cluster",
 			zap.String("seed_cluster_slug", seedClusterSlug),
 			zap.Error(err))
 
-		return "", err
+		return false, err
 	}
 
-	clusterCRD := &clusterv1.Cluster{}
+	controlPlane := &cpv1.K0smotronControlPlane{}
 
-	err = dynamicClient.Get(ctx, client.ObjectKey{Name: clusterName, Namespace: clusterNamespace}, clusterCRD)
+	err = dynamicClient.Get(ctx, client.ObjectKey{Name: clusterName, Namespace: clusterNamespace}, controlPlane)
 	if err != nil {
-		if client.IgnoreNotFound(err) != nil {
-			s.logger.Warn("Cluster CRD not found on seed cluster",
+		if client.IgnoreNotFound(err) == nil {
+			s.logger.Debug("K0smotronControlPlane not found on seed cluster",
 				zap.String("seed_cluster_slug", seedClusterSlug),
 				zap.String("cluster_name", clusterName),
-				zap.String("namespace", clusterNamespace),
-				zap.Error(err))
+				zap.String("namespace", clusterNamespace))
+
+			return false, err
 		}
 
-		return "", err
+		s.logger.Warn("Failed to get K0smotronControlPlane from seed cluster",
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.String("cluster_name", clusterName),
+			zap.String("namespace", clusterNamespace),
+			zap.Error(err))
+
+		return false, err
 	}
 
-	return clusterCRD.Status.Phase, nil
+	return controlPlane.Status.Ready, nil
 }
 
 // DeleteCluster soft-deletes a cluster by setting its deleted_at timestamp and starts async operations

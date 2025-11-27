@@ -160,7 +160,7 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 
 	response := make([]gin.H, 0, len(clusters))
 	for _, cluster := range clusters {
-		response = append(response, h.formatClusterResponse(cluster, "", false))
+		response = append(response, h.formatClusterResponse(cluster, false, false))
 	}
 
 	c.JSON(http.StatusOK, gin.H{"clusters": response})
@@ -277,7 +277,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 		zap.String("plan_uuid", createdCluster.PlanUUID.String()),
 		zap.String("user_uuid", userUUID.String()))
 
-	c.JSON(http.StatusCreated, h.formatClusterResponse(createdCluster, "", false))
+	c.JSON(http.StatusCreated, h.formatClusterResponse(createdCluster, false, false))
 }
 
 func (h *ClusterHandler) GetCluster(c *gin.Context) {
@@ -349,10 +349,10 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 		return
 	}
 
-	// Fetch cluster phase from seed cluster CRD
-	clusterPhase, err := h.clusterSvc.GetClusterPhase(c.Request.Context(), cluster.SeedCluster.Slug, cluster.UUID.String(), cluster.Name)
+	// Fetch cluster ready status from seed cluster
+	clusterReady, err := h.clusterSvc.GetClusterReady(c.Request.Context(), cluster.SeedCluster.Slug, cluster.UUID.String(), cluster.Name)
 	if err != nil {
-		logger.Warn("Failed to get cluster phase from seed",
+		logger.Warn("Failed to get cluster ready status from seed",
 			zap.String("cluster_uuid", cluster.UUID.String()),
 			zap.Error(err))
 	}
@@ -366,7 +366,7 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 			zap.Error(err))
 	}
 
-	c.JSON(http.StatusOK, h.formatClusterResponse(cluster, clusterPhase, headscaleUserCreated))
+	c.JSON(http.StatusOK, h.formatClusterResponse(cluster, clusterReady, headscaleUserCreated))
 }
 
 // DeleteCluster deletes a cluster by marking it for deletion in the database and starting async
@@ -875,7 +875,7 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"tokens": tokens})
 }
 
-func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterPhase string, headscaleUserCreated bool) gin.H {
+func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterReady bool, headscaleUserCreated bool) gin.H {
 	response := gin.H{
 		"uuid":              cluster.UUID,
 		"name":              cluster.Name,
@@ -887,7 +887,7 @@ func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterP
 		"plan_uuid":         cluster.PlanUUID,
 		"created_at":        cluster.CreatedAt,
 		"updated_at":        cluster.UpdatedAt,
-		"cluster_phase":     clusterPhase,
+		"cluster_ready":     clusterReady,
 		"headscale_created": headscaleUserCreated,
 	}
 
