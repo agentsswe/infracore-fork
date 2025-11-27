@@ -14,9 +14,9 @@ var (
 
 // GetHeadscaleHost generates the Headscale host (without protocol) for a given cluster.
 // The namespace is derived from the cluster UUID (lowercased).
-func GetHeadscaleHost(cluster *Cluster, regionSlug, domainTemplate string) string {
+func GetHeadscaleHost(cluster *Cluster, seedCluster *SeedCluster, domainTemplate string) string {
 	namespace := cluster.GetNamespace()
-	hostSuffix := fmt.Sprintf(domainTemplate, cluster.SeedCluster.Slug, regionSlug)
+	hostSuffix := fmt.Sprintf(domainTemplate, seedCluster.Slug, seedCluster.Region.Slug)
 
 	return fmt.Sprintf("%s.%s", namespace, hostSuffix)
 }
@@ -40,7 +40,7 @@ func RenderHeadscaleURL(cluster *Cluster, region *Region, domainTemplate string)
 		return "", errHeadscaleDomainTemplateEmpty
 	}
 
-	host := GetHeadscaleHost(cluster, region.Slug, domainTemplate)
+	host := GetHeadscaleHost(cluster, cluster.SeedCluster, domainTemplate)
 
 	return "https://" + host, nil
 }
