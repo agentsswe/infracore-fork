@@ -32,7 +32,7 @@ swagger: ## Generate swagger documentation
 	@echo ">> generating swagger documentation"
 	@swag init -g internal/handler/doc.go -o docs --parseDependency --parseInternal
 
-build: swagger ## Build the binary file
+build: ## Build the binary file
 	@go build -v -ldflags="$(LD_FLAGS)" $(PKG)/cmd/$(PROJECT_NAME)
 
 test:
