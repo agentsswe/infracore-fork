@@ -71,7 +71,7 @@ INSERT INTO cluster_versions (
     created_at,
     updated_at
 ) VALUES 
-    ('v1.34.1', true, NOW(), NOW())
+    ('v1.34.2', true, NOW(), NOW())
 ON CONFLICT (name) DO UPDATE SET
     available = EXCLUDED.available,
     updated_at = NOW();
