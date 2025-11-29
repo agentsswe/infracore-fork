@@ -21,3 +21,9 @@ linters:
       case:
         rules:
           json: snake
+    godot:
+      exclude:
+        - "@"  # Exclude swagger annotations
+  exclusions:
+    paths:
+      - docs/

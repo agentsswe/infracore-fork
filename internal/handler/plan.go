@@ -3,11 +3,34 @@ package handler
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/service"
 	"go.uber.org/zap"
 )
+
+// PlanResponse represents a cluster plan in responses.
+// @Description Cluster plan information.
+type PlanResponse struct {
+	UUID        uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"uuid"`
+	Name        string    `example:"starter"                              json:"name"`
+	Description string    `example:"Starter plan with 2 vCPU and 4GB RAM" json:"description"`
+	CPU         uint64    `example:"2"                                    json:"cpu"`
+	RAM         uint64    `example:"4096"                                 json:"ram"`
+	Storage     uint64    `example:"50"                                   json:"storage"`
+	Replicas    int32     `example:"1"                                    json:"replicas"`
+	Price       float64   `example:"29.99"                                json:"price"`
+	CreatedAt   time.Time `example:"2024-01-15T10:30:00Z"                 json:"created_at"`
+	UpdatedAt   time.Time `example:"2024-01-15T10:30:00Z"                 json:"updated_at"`
+}
+
+// ListPlansResponse represents the list plans response.
+// @Description List of cluster plans.
+type ListPlansResponse struct {
+	Plans []PlanResponse `json:"plans"`
+}
 
 type PlanHandler struct {
 	planService *service.PlanService
@@ -21,6 +44,18 @@ func NewPlanHandler(planService *service.PlanService, logger *zap.Logger) *PlanH
 	}
 }
 
+// ListPlans godoc
+// @Summary      List cluster plans
+// @Description  Returns available cluster plans with CPU, RAM, storage, and pricing information
+// @Tags         Plans
+// @Produce      json
+// @Param        limit   query     int  false  "Maximum number of results (default 100, max 1000)"
+// @Param        offset  query     int  false  "Offset for pagination (default 0)"
+// @Success      200     {object}  ListPlansResponse
+// @Failure      401     {object}  ErrorResponse
+// @Failure      500     {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /cluster/plans [get]
 func (h *PlanHandler) ListPlans(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
@@ -51,7 +86,7 @@ func (h *PlanHandler) ListPlans(c *gin.Context) {
 	plans, err := h.planService.ListPlans(c.Request.Context(), limit, offset)
 	if err != nil {
 		logger.Error("List plans failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -59,22 +94,21 @@ func (h *PlanHandler) ListPlans(c *gin.Context) {
 	logger.Info("Plans listed successfully", zap.Int("count", len(plans)))
 
 	// Format response
-	response := make([]gin.H, 0, len(plans))
+	response := make([]PlanResponse, 0, len(plans))
 	for _, plan := range plans {
-		response = append(response, gin.H{
-			"uuid":        plan.UUID,
-			"name":        plan.Name,
-			"description": plan.Description,
-			"cpu":         plan.CPU,
-			"ram":         plan.RAM,
-			"storage":     plan.Storage,
-			"replicas":    plan.Replicas,
-			"price":       plan.Price,
-			"created_at":  plan.CreatedAt,
-			"updated_at":  plan.UpdatedAt,
+		response = append(response, PlanResponse{
+			UUID:        plan.UUID,
+			Name:        plan.Name,
+			Description: plan.Description,
+			CPU:         plan.CPU,
+			RAM:         plan.RAM,
+			Storage:     plan.Storage,
+			Replicas:    plan.Replicas,
+			Price:       plan.Price,
+			CreatedAt:   plan.CreatedAt,
+			UpdatedAt:   plan.UpdatedAt,
 		})
 	}
 
-	c.JSON(http.StatusOK, gin.H{"plans": response})
+	c.JSON(http.StatusOK, ListPlansResponse{Plans: response})
 }
-

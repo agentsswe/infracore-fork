@@ -71,3 +71,47 @@ jobs:
       - name: Format Terraform configuration
         working-directory: ./e2e/terraform
         run: terraform fmt -check
+
+  swagger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: "[Git] Configure git for private access"
+        run: git config --global url."https://x-access-token:${{ secrets.RO_TOKEN }}@github.com/infradohq".insteadOf "https://github.com/infradohq"
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Cache Go modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      - name: Install swag
+        run: go install github.com/swaggo/swag/cmd/swag@latest
+
+      - name: Validate swagger docs
+        run: |
+          make swagger
+          
+          if [ -n "$(git status --porcelain docs/)" ]; then
+            echo "❌ Swagger docs are out of date. Run 'make swagger' and commit the changes."
+            git diff docs/
+            exit 1
+          fi
+          echo "✅ Swagger docs are up-to-date"
+
+      - name: Validate OpenAPI spec
+        run: |
+          go install github.com/go-swagger/go-swagger/cmd/swagger@latest
+          swagger validate docs/swagger.json
+          swagger validate docs/swagger.yaml

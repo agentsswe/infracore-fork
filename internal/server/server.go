@@ -12,7 +12,11 @@ import (
 	"github.com/infradohq/infracore/internal/handler"
 	"github.com/infradohq/infracore/internal/middleware"
 	"github.com/infradohq/infracore/internal/service"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 	"go.uber.org/zap"
+
+	_ "github.com/infradohq/infracore/docs" // Import generated swagger docs
 )
 
 type Server struct {
@@ -69,6 +73,9 @@ func NewServer(
 			return ""
 		},
 	}))
+
+	// Swagger documentation endpoint
+	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	api := r.Group("/v1")
 	{

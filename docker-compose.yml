@@ -1,48 +1,8 @@
 services:
-  postgres:
-    image: postgres:18.0
-    environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: pass
-      POSTGRES_DB: infracore
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/18/docker
-    networks:
-      - infracore
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d infracore"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  infracore:
-    build: .
-    ports:
-      - "8080:8080"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      - DB_DSN=postgres://user:pass@postgres:5432/infracore?sslmode=disable
-    volumes:
-      - ./config.yaml:/config.yaml
-      - ./migrations:/migrations
-    networks:
-      - infracore
-
   scalar:
     image: scalarapi/api-reference:latest
     ports:
       - "8000:8080"
     volumes:
-      - ./openapi:/docs
+      - ./docs:/docs
     restart: unless-stopped
-
-networks:
-  infracore:
-    driver: bridge
-
-volumes:
-  postgres_data:

@@ -8,6 +8,41 @@ import (
 	"go.uber.org/zap"
 )
 
+// SignUpRequest represents the signup request payload.
+// @Description User registration request.
+type SignUpRequest struct {
+	Email     string `binding:"required,email,max=255" example:"user@example.com"  json:"email"`
+	Password  string `binding:"required,min=8"         example:"securepassword123" json:"password"`
+	FirstName string `binding:"required,max=50"        example:"John"              json:"first_name"`
+	LastName  string `binding:"required,max=50"        example:"Doe"               json:"last_name"`
+}
+
+// LoginRequest represents the login request payload.
+// @Description User login request.
+type LoginRequest struct {
+	Email    string `binding:"required,email" example:"user@example.com"  json:"email"`
+	Password string `binding:"required"       example:"securepassword123" json:"password"`
+}
+
+// LoginResponse represents the login response payload.
+// @Description Login response with JWT tokens.
+type LoginResponse struct {
+	AccessToken  string `example:"eyJhbGciOiJIUzI1NiIs..." json:"access_token"`
+	RefreshToken string `example:"eyJhbGciOiJIUzI1NiIs..." json:"refresh_token"`
+}
+
+// RefreshTokenRequest represents the refresh token request payload.
+// @Description Refresh token request.
+type RefreshTokenRequest struct {
+	RefreshToken string `binding:"required" example:"eyJhbGciOiJIUzI1NiIs..." json:"refresh_token"`
+}
+
+// RefreshTokenResponse represents the refresh token response payload.
+// @Description Refresh token response with new access token.
+type RefreshTokenResponse struct {
+	AccessToken string `example:"eyJhbGciOiJIUzI1NiIs..." json:"access_token"`
+}
+
 type AuthHandler struct {
 	authService *service.AuthService
 	logger      *zap.Logger
@@ -20,18 +55,22 @@ func NewAuthHandler(authService *service.AuthService, logger *zap.Logger) *AuthH
 	}
 }
 
-type signUpRequest struct {
-	Email     string `binding:"required,email,max=255" json:"email"`
-	Password  string `binding:"required,min=8"         json:"password"`
-	FirstName string `binding:"required,max=50"        json:"first_name"`
-	LastName  string `binding:"required,max=50"        json:"last_name"`
-}
-
+// SignUp godoc
+// @Summary      Create a new user account
+// @Description  Register a new user with email, password, and profile information
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Param        request  body      SignUpRequest  true  "User registration details"
+// @Success      201      {object}  MessageResponse
+// @Failure      400      {object}  ValidationErrorsResponse
+// @Failure      500      {object}  ErrorResponse
+// @Router       /signup [post]
 func (h *AuthHandler) SignUp(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
 
-	var req signUpRequest
+	var req SignUpRequest
 
 	err := c.ShouldBindJSON(&req)
 	if err != nil {
@@ -39,12 +78,12 @@ func (h *AuthHandler) SignUp(c *gin.Context) {
 
 		errs := SanitizeValidationErrors(err, req)
 		if len(errs) > 0 {
-			c.JSON(http.StatusBadRequest, gin.H{"errors": errs})
+			c.JSON(http.StatusBadRequest, ValidationErrorsResponse{Errors: toSwaggerValidationErrors(errs)})
 
 			return
 		}
 
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "Invalid request"})
 
 		return
 	}
@@ -55,25 +94,32 @@ func (h *AuthHandler) SignUp(c *gin.Context) {
 	err = h.authService.SignUp(c.Request.Context(), req.Email, req.Password, req.FirstName, req.LastName)
 	if err != nil {
 		logger.Error("Signup failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
 
 	logger.Info("Signup successful", zap.String("email", req.Email))
-	c.JSON(http.StatusCreated, gin.H{"message": "User created"})
+	c.JSON(http.StatusCreated, MessageResponse{Message: "User created"})
 }
 
-type loginRequest struct {
-	Email    string `binding:"required,email" json:"email"`
-	Password string `binding:"required"       json:"password"`
-}
-
+// Login godoc
+// @Summary      Sign in with email and password
+// @Description  Authenticate user and return JWT access and refresh tokens
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Param        request  body      LoginRequest  true  "Login credentials"
+// @Success      200      {object}  LoginResponse
+// @Failure      400      {object}  ValidationErrorsResponse
+// @Failure      401      {object}  ErrorResponse
+// @Failure      500      {object}  ErrorResponse
+// @Router       /login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
 
-	var req loginRequest
+	var req LoginRequest
 
 	err := c.ShouldBindJSON(&req)
 	if err != nil {
@@ -81,12 +127,12 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 		validationErrors := SanitizeValidationErrors(err, req)
 		if len(validationErrors) > 0 {
-			c.JSON(http.StatusBadRequest, gin.H{"errors": validationErrors})
+			c.JSON(http.StatusBadRequest, ValidationErrorsResponse{Errors: toSwaggerValidationErrors(validationErrors)})
 
 			return
 		}
 
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "Invalid request"})
 
 		return
 	}
@@ -96,27 +142,36 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	accessToken, refreshToken, err := h.authService.Login(c.Request.Context(), req.Email, req.Password)
 	if err != nil {
 		logger.Warn("Login failed", zap.Error(err))
-		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: err.Error()})
 
 		return
 	}
 
 	logger.Info("Login successful", zap.String("email", req.Email))
-	c.JSON(http.StatusOK, gin.H{
-		"access_token":  accessToken,
-		"refresh_token": refreshToken,
+	c.JSON(http.StatusOK, LoginResponse{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
 	})
 }
 
-type refreshTokenRequest struct {
-	RefreshToken string `binding:"required" json:"refresh_token"`
-}
-
+// RefreshToken godoc
+// @Summary      Refresh access token
+// @Description  Exchange a valid refresh token for a new access token
+// @Tags         Auth
+// @Accept       json
+// @Produce      json
+// @Param        request  body      RefreshTokenRequest  true  "Refresh token"
+// @Success      200      {object}  RefreshTokenResponse
+// @Failure      400      {object}  ValidationErrorsResponse
+// @Failure      401      {object}  ErrorResponse
+// @Failure      500      {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /refresh-token [post]
 func (h *AuthHandler) RefreshToken(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
 
-	var req refreshTokenRequest
+	var req RefreshTokenRequest
 
 	err := c.ShouldBindJSON(&req)
 	if err != nil {
@@ -124,12 +179,12 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 
 		validationErrors := SanitizeValidationErrors(err, req)
 		if len(validationErrors) > 0 {
-			c.JSON(http.StatusBadRequest, gin.H{"errors": validationErrors})
+			c.JSON(http.StatusBadRequest, ValidationErrorsResponse{Errors: toSwaggerValidationErrors(validationErrors)})
 
 			return
 		}
 
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "Invalid request"})
 
 		return
 	}
@@ -139,11 +194,11 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 	accessToken, err := h.authService.RefreshToken(c.Request.Context(), req.RefreshToken)
 	if err != nil {
 		logger.Warn("Refresh token failed", zap.Error(err))
-		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: err.Error()})
 
 		return
 	}
 
 	logger.Info("Refresh token successful")
-	c.JSON(http.StatusOK, gin.H{"access_token": accessToken})
+	c.JSON(http.StatusOK, RefreshTokenResponse{AccessToken: accessToken})
 }

@@ -2,11 +2,36 @@ package handler
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/service"
 	"go.uber.org/zap"
 )
+
+// CreateWorkspaceRequest represents the create workspace request payload.
+// @Description Create workspace request.
+type CreateWorkspaceRequest struct {
+	Name        string `binding:"required,max=255" example:"My Workspace"                      json:"name"`
+	Description string `binding:"max=1000"         example:"Development workspace for my team" json:"description"`
+}
+
+// WorkspaceResponse represents a single workspace in responses.
+// @Description Workspace information.
+type WorkspaceResponse struct {
+	UUID        uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"uuid"`
+	Name        string    `example:"My Workspace"                         json:"name"`
+	Description string    `example:"Development workspace for my team"    json:"description"`
+	CreatedAt   time.Time `example:"2024-01-15T10:30:00Z"                 json:"created_at"`
+	UpdatedAt   time.Time `example:"2024-01-15T10:30:00Z"                 json:"updated_at"`
+}
+
+// ListWorkspacesResponse represents the list workspaces response.
+// @Description List of workspaces.
+type ListWorkspacesResponse struct {
+	Workspaces []WorkspaceResponse `json:"workspaces"`
+}
 
 type WorkspaceHandler struct {
 	workspaceService *service.WorkspaceService
@@ -20,11 +45,19 @@ func NewWorkspaceHandler(workspaceService *service.WorkspaceService, logger *zap
 	}
 }
 
-type createWorkspaceRequest struct {
-	Name        string `binding:"required,max=255" json:"name"`
-	Description string `binding:"max=1000"         json:"description"`
-}
-
+// CreateWorkspace godoc
+// @Summary      Create a new workspace
+// @Description  Create a new workspace for the authenticated user
+// @Tags         Workspaces
+// @Accept       json
+// @Produce      json
+// @Param        request  body      CreateWorkspaceRequest  true  "Workspace details"
+// @Success      201      {object}  WorkspaceResponse
+// @Failure      400      {object}  ValidationErrorsResponse
+// @Failure      401      {object}  ErrorResponse
+// @Failure      500      {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /workspaces [post]
 func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 	requestID := c.GetString("request_id")
 
@@ -33,7 +66,7 @@ func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 		h.logger.Error("Failed to load user UUID from context",
 			zap.String("request_id", requestID),
 			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -42,7 +75,7 @@ func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 		zap.String("request_id", requestID),
 		zap.String("user_uuid", userUUID.String()))
 
-	var req createWorkspaceRequest
+	var req CreateWorkspaceRequest
 
 	err = c.ShouldBindJSON(&req)
 	if err != nil {
@@ -50,12 +83,12 @@ func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 
 		errs := SanitizeValidationErrors(err, req)
 		if len(errs) > 0 {
-			c.JSON(http.StatusBadRequest, gin.H{"errors": errs})
+			c.JSON(http.StatusBadRequest, ValidationErrorsResponse{Errors: toSwaggerValidationErrors(errs)})
 
 			return
 		}
 
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "Invalid request"})
 
 		return
 	}
@@ -66,7 +99,7 @@ func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 	workspace, err := h.workspaceService.CreateWorkspace(c.Request.Context(), userUUID, req.Name, req.Description)
 	if err != nil {
 		logger.Error("Create workspace failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -74,15 +107,25 @@ func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 	logger.Info("Workspace created successfully",
 		zap.String("workspace_uuid", workspace.UUID.String()),
 		zap.String("name", workspace.Name))
-	c.JSON(http.StatusCreated, gin.H{
-		"uuid":        workspace.UUID,
-		"name":        workspace.Name,
-		"description": workspace.Description,
-		"created_at":  workspace.CreatedAt,
-		"updated_at":  workspace.UpdatedAt,
+	c.JSON(http.StatusCreated, WorkspaceResponse{
+		UUID:        workspace.UUID,
+		Name:        workspace.Name,
+		Description: workspace.Description,
+		CreatedAt:   workspace.CreatedAt,
+		UpdatedAt:   workspace.UpdatedAt,
 	})
 }
 
+// ListWorkspaces godoc
+// @Summary      List user workspaces
+// @Description  Returns all workspaces the authenticated user belongs to
+// @Tags         Workspaces
+// @Produce      json
+// @Success      200  {object}  ListWorkspacesResponse
+// @Failure      401  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /workspaces [get]
 func (h *WorkspaceHandler) ListWorkspaces(c *gin.Context) {
 	requestID := c.GetString("request_id")
 
@@ -91,7 +134,7 @@ func (h *WorkspaceHandler) ListWorkspaces(c *gin.Context) {
 		h.logger.Error("Failed to load user UUID from context",
 			zap.String("request_id", requestID),
 			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -105,7 +148,7 @@ func (h *WorkspaceHandler) ListWorkspaces(c *gin.Context) {
 	workspaces, err := h.workspaceService.ListUserWorkspaces(c.Request.Context(), userUUID)
 	if err != nil {
 		logger.Error("List workspaces failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -114,16 +157,16 @@ func (h *WorkspaceHandler) ListWorkspaces(c *gin.Context) {
 		zap.Int("count", len(workspaces)))
 
 	// Format response
-	response := make([]gin.H, 0, len(workspaces))
+	response := make([]WorkspaceResponse, 0, len(workspaces))
 	for _, ws := range workspaces {
-		response = append(response, gin.H{
-			"uuid":        ws.UUID,
-			"name":        ws.Name,
-			"description": ws.Description,
-			"created_at":  ws.CreatedAt,
-			"updated_at":  ws.UpdatedAt,
+		response = append(response, WorkspaceResponse{
+			UUID:        ws.UUID,
+			Name:        ws.Name,
+			Description: ws.Description,
+			CreatedAt:   ws.CreatedAt,
+			UpdatedAt:   ws.UpdatedAt,
 		})
 	}
 
-	c.JSON(http.StatusOK, gin.H{"workspaces": response})
+	c.JSON(http.StatusOK, ListWorkspacesResponse{Workspaces: response})
 }

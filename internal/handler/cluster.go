@@ -18,6 +18,69 @@ import (
 	"go.uber.org/zap"
 )
 
+// CreateClusterRequest represents the create cluster request payload.
+// @Description Create cluster request.
+type CreateClusterRequest struct {
+	Name        string    `binding:"required" example:"my-cluster"                           json:"name"`
+	VersionUUID uuid.UUID `binding:"required" example:"550e8400-e29b-41d4-a716-446655440000" json:"version_uuid"`
+	PodCIDR     string    `binding:"required" example:"10.244.0.0/16"                        json:"pod_cidr"`
+	ServiceCIDR string    `binding:"required" example:"10.96.0.0/12"                         json:"service_cidr"`
+	PlanUUID    uuid.UUID `binding:"required" example:"550e8400-e29b-41d4-a716-446655440000" json:"plan_uuid"`
+}
+
+// ClusterResponse represents a cluster in responses.
+// @Description Cluster information.
+type ClusterResponse struct {
+	UUID             uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"uuid"`
+	Name             string    `example:"my-cluster"                           json:"name"`
+	SeedClusterUUID  uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"seed_cluster_uuid"`
+	WorkspaceUUID    uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"workspace_uuid"`
+	VersionUUID      uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"version_uuid"`
+	PodCIDR          string    `example:"10.244.0.0/16"                        json:"pod_cidr"`
+	ServiceCIDR      string    `example:"10.96.0.0/12"                         json:"service_cidr"`
+	PlanUUID         uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"plan_uuid"`
+	PlanName         string    `example:"starter"                              json:"plan_name,omitempty"`
+	Version          string    `example:"1.29.0"                               json:"version,omitempty"`
+	ClusterReady     bool      `example:"true"                                 json:"cluster_ready"`
+	HeadscaleCreated bool      `example:"true"                                 json:"headscale_created"`
+	CreatedAt        time.Time `example:"2024-01-15T10:30:00Z"                 json:"created_at"`
+	UpdatedAt        time.Time `example:"2024-01-15T10:30:00Z"                 json:"updated_at"`
+}
+
+// ListClustersResponse represents the list clusters response.
+// @Description List of clusters.
+type ListClustersResponse struct {
+	Clusters []ClusterResponse `json:"clusters"`
+}
+
+// CreateJoinTokenRequest represents the create join token request payload.
+// @Description Create join token request.
+type CreateJoinTokenRequest struct {
+	Name       string `binding:"required" example:"worker-token" json:"name"`
+	Expiration string `binding:"required" example:"24h"          json:"expiration"`
+}
+
+// GetJoinTokenResponse represents the get join token response.
+// @Description Join token response with encoded token bundle.
+type GetJoinTokenResponse struct {
+	Token   string `example:"eyJ2ZXJzaW9uIjoxLC..." json:"token"`
+	Version int    `example:"1"                     json:"version"`
+}
+
+// JoinTokenInfo represents a single join token in list responses.
+// @Description Join token information.
+type JoinTokenInfo struct {
+	Name       string    `example:"worker-token"         json:"name"`
+	Expiration string    `example:"2024-01-16T10:30:00Z" json:"expiration"`
+	CreatedAt  time.Time `example:"2024-01-15T10:30:00Z" json:"created_at"`
+}
+
+// ListJoinTokensResponse represents the list join tokens response.
+// @Description List of join tokens.
+type ListJoinTokensResponse struct {
+	Tokens []JoinTokenInfo `json:"tokens"`
+}
+
 var (
 	errTokenNotFound        = errors.New("token not found")
 	errTokenNotReady        = errors.New("token not ready")
@@ -60,14 +123,6 @@ func NewClusterHandler(
 	}
 }
 
-type createClusterRequest struct {
-	Name        string    `binding:"required" json:"name"`
-	VersionUUID uuid.UUID `binding:"required" json:"version_uuid"`
-	PodCIDR     string    `binding:"required" json:"pod_cidr"`
-	ServiceCIDR string    `binding:"required" json:"service_cidr"`
-	PlanUUID    uuid.UUID `binding:"required" json:"plan_uuid"`
-}
-
 var (
 	errCreateClusterPayloadInvalid = errors.New("invalid payload")
 	errCreateClusterPlanUUID       = errors.New("invalid cluster plan uuid")
@@ -76,10 +131,19 @@ var (
 	errCreateClusterServiceCIDR    = errors.New("invalid service cidr")
 )
 
-// ListClusters lists clusters for a specific workspace. Workspace UUID must be
-// provided as the URL parameter ":workspace_uuid". The current user (from
-// context "user_uuid") must belong to the workspace, otherwise a 403 is
-// returned.
+// ListClusters godoc
+// @Summary      List clusters in a workspace
+// @Description  Returns all clusters belonging to the specified workspace. User must be a member of the workspace.
+// @Tags         Clusters
+// @Produce      json
+// @Param        workspace_uuid  path      string  true  "Workspace UUID"
+// @Success      200             {object}  ListClustersResponse
+// @Failure      400             {object}  ErrorResponse
+// @Failure      401             {object}  ErrorResponse
+// @Failure      403             {object}  ErrorResponse
+// @Failure      500             {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /workspaces/{workspace_uuid}/clusters [get]
 func (h *ClusterHandler) ListClusters(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
@@ -87,7 +151,7 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 	region, err := getRegionFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load region from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -102,17 +166,17 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 			switch {
 			case errors.Is(paramErr.Err, errParamMissing):
 				logger.Warn("Missing workspace UUID in path")
-				c.JSON(http.StatusBadRequest, gin.H{"error": "workspace_uuid required in path"})
+				c.JSON(http.StatusBadRequest, ErrorResponse{Error: "workspace_uuid required in path"})
 			case errors.Is(paramErr.Err, errParamInvalid):
 				logger.Warn("Invalid workspace UUID", zap.String("uuid", paramErr.Value))
-				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+				c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid workspace uuid"})
 			default:
 				logger.Error("Failed to resolve workspace UUID", zap.Error(err))
-				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+				c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid workspace uuid"})
 			}
 		} else {
 			logger.Error("Failed to resolve workspace UUID", zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid workspace uuid"})
 		}
 
 		return
@@ -122,7 +186,7 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 	userUUID, err := getUserUUIDFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load user UUID from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -131,13 +195,13 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 	if membershipErr != nil {
 		if errors.Is(membershipErr, domain.ErrForbidden) {
 			logger.Warn("User does not belong to workspace", zap.String("user_uuid", userUUID.String()), zap.String("workspace_uuid", workspaceUUID.String()))
-			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+			c.JSON(http.StatusForbidden, ErrorResponse{Error: "forbidden"})
 
 			return
 		}
 
 		logger.Error("Failed to check user workspace membership", zap.Error(membershipErr))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: membershipErr.Error()})
 
 		return
 	}
@@ -151,23 +215,37 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 		domain.ClusterQueryOptions{PreloadPlan: true, PreloadClusterVersion: true})
 	if err != nil {
 		logger.Error("List clusters by workspace failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
 
 	logger.Info("Clusters listed successfully", zap.Int("count", len(clusters)))
 
-	response := make([]gin.H, 0, len(clusters))
+	response := make([]ClusterResponse, 0, len(clusters))
 	for _, cluster := range clusters {
 		response = append(response, h.formatClusterResponse(cluster, false, false))
 	}
 
-	c.JSON(http.StatusOK, gin.H{"clusters": response})
+	c.JSON(http.StatusOK, ListClustersResponse{Clusters: response})
 }
 
-// CreateCluster creates a cluster within a workspace and places it on the
-// optimal seed based on current capacity and scoring.
+// CreateCluster godoc
+// @Summary      Create a new cluster
+// @Description  Creates a new Kubernetes cluster within a workspace and places it on the optimal seed based on current capacity and scoring.
+// @Tags         Clusters
+// @Accept       json
+// @Produce      json
+// @Param        workspace_uuid  path      string                true  "Workspace UUID"
+// @Param        request         body      CreateClusterRequest  true  "Cluster configuration"
+// @Success      201             {object}  ClusterResponse
+// @Failure      400             {object}  ErrorResponse
+// @Failure      401             {object}  ErrorResponse
+// @Failure      403             {object}  ErrorResponse
+// @Failure      500             {object}  ErrorResponse
+// @Failure      503             {object}  ErrorResponse  "Insufficient capacity"
+// @Security     BearerAuth
+// @Router       /workspaces/{workspace_uuid}/clusters [post]
 func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
@@ -179,17 +257,17 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 			switch {
 			case errors.Is(paramErr.Err, errParamMissing):
 				logger.Warn("Missing workspace UUID in path")
-				c.JSON(http.StatusBadRequest, gin.H{"error": "workspace_uuid required in path"})
+				c.JSON(http.StatusBadRequest, ErrorResponse{Error: "workspace_uuid required in path"})
 			case errors.Is(paramErr.Err, errParamInvalid):
 				logger.Warn("Invalid workspace UUID", zap.String("uuid", paramErr.Value))
-				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+				c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid workspace uuid"})
 			default:
 				logger.Error("Failed to resolve workspace UUID", zap.Error(err))
-				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+				c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid workspace uuid"})
 			}
 		} else {
 			logger.Error("Failed to resolve workspace UUID", zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid workspace uuid"})
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid workspace uuid"})
 		}
 
 		return
@@ -198,7 +276,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 	userUUID, err := getUserUUIDFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load user UUID from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -209,13 +287,13 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 			logger.Warn("User does not belong to workspace",
 				zap.String("user_uuid", userUUID.String()),
 				zap.String("workspace_uuid", workspaceUUID.String()))
-			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+			c.JSON(http.StatusForbidden, ErrorResponse{Error: "forbidden"})
 
 			return
 		}
 
 		logger.Error("Failed to check user workspace membership", zap.Error(membershipErr))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: membershipErr.Error()})
 
 		return
 	}
@@ -225,30 +303,30 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 		switch {
 		case errors.Is(err, errCreateClusterPayloadInvalid):
 			logger.Warn("Invalid create cluster payload", zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid payload"})
 		case errors.Is(err, errCreateClusterPlanUUID):
 			logger.Warn("Invalid cluster plan UUID in payload",
 				zap.String("workspace_uuid", workspaceUUID.String()),
 				zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid cluster plan uuid"})
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid cluster plan uuid"})
 		case errors.Is(err, errCreateClusterVersionUUID):
 			logger.Warn("Invalid cluster version UUID in payload",
 				zap.String("workspace_uuid", workspaceUUID.String()),
 				zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid version uuid"})
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid version uuid"})
 		case errors.Is(err, errCreateClusterPodCIDR):
 			logger.Warn("Invalid pod CIDR in payload",
 				zap.String("workspace_uuid", workspaceUUID.String()),
 				zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid pod cidr"})
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid pod cidr"})
 		case errors.Is(err, errCreateClusterServiceCIDR):
 			logger.Warn("Invalid service CIDR in payload",
 				zap.String("workspace_uuid", workspaceUUID.String()),
 				zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid service cidr"})
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid service cidr"})
 		default:
 			logger.Error("Unexpected error decoding create cluster payload", zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid payload"})
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid payload"})
 		}
 
 		return
@@ -257,7 +335,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 	region, err := getRegionFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load region from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -280,6 +358,21 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 	c.JSON(http.StatusCreated, h.formatClusterResponse(createdCluster, false, false))
 }
 
+// GetCluster godoc
+// @Summary      Get cluster details
+// @Description  Returns detailed information about a specific cluster including its ready status
+// @Tags         Clusters
+// @Produce      json
+// @Param        workspace_uuid  path      string  true  "Workspace UUID"
+// @Param        uuid            path      string  true  "Cluster UUID"
+// @Success      200             {object}  ClusterResponse
+// @Failure      400             {object}  ErrorResponse
+// @Failure      401             {object}  ErrorResponse
+// @Failure      403             {object}  ErrorResponse
+// @Failure      404             {object}  ErrorResponse
+// @Failure      500             {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /workspaces/{workspace_uuid}/clusters/{uuid} [get]
 func (h *ClusterHandler) GetCluster(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
@@ -287,7 +380,7 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 	region, err := getRegionFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load region from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -307,7 +400,7 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 	userUUID, err := getUserUUIDFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load user UUID from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -323,13 +416,13 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 	if membershipErr != nil {
 		if errors.Is(membershipErr, domain.ErrForbidden) {
 			logger.Warn("User does not have access to cluster", zap.String("user_uuid", userUUID.String()), zap.String("cluster_uuid", clusterUUID.String()))
-			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+			c.JSON(http.StatusForbidden, ErrorResponse{Error: "forbidden"})
 
 			return
 		}
 
 		logger.Error("Failed to check user cluster access", zap.Error(membershipErr))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: membershipErr.Error()})
 
 		return
 	}
@@ -338,13 +431,13 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, domain.ErrClusterNotFound) {
 			logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
-			c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+			c.JSON(http.StatusNotFound, ErrorResponse{Error: "cluster not found"})
 
 			return
 		}
 
 		logger.Error("Get cluster failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -369,8 +462,21 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 	c.JSON(http.StatusOK, h.formatClusterResponse(cluster, clusterReady, headscaleUserCreated))
 }
 
-// DeleteCluster deletes a cluster by marking it for deletion in the database and starting async
-// operations to delete the namespace from the seed cluster and delete the Headscale user.
+// DeleteCluster godoc
+// @Summary      Delete a cluster
+// @Description  Marks a cluster for deletion and initiates async cleanup of cluster resources
+// @Tags         Clusters
+// @Produce      json
+// @Param        workspace_uuid  path      string  true  "Workspace UUID"
+// @Param        uuid            path      string  true  "Cluster UUID"
+// @Success      200             {object}  MessageResponse
+// @Failure      400             {object}  ErrorResponse
+// @Failure      401             {object}  ErrorResponse
+// @Failure      403             {object}  ErrorResponse
+// @Failure      404             {object}  ErrorResponse
+// @Failure      500             {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /workspaces/{workspace_uuid}/clusters/{uuid} [delete]
 func (h *ClusterHandler) DeleteCluster(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
@@ -378,7 +484,7 @@ func (h *ClusterHandler) DeleteCluster(c *gin.Context) {
 	region, err := getRegionFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load region from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -398,7 +504,7 @@ func (h *ClusterHandler) DeleteCluster(c *gin.Context) {
 	userUUID, err := getUserUUIDFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load user UUID from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -416,13 +522,13 @@ func (h *ClusterHandler) DeleteCluster(c *gin.Context) {
 			logger.Warn("User does not have access to cluster",
 				zap.String("user_uuid", userUUID.String()),
 				zap.String("cluster_uuid", clusterUUID.String()))
-			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+			c.JSON(http.StatusForbidden, ErrorResponse{Error: "forbidden"})
 
 			return
 		}
 
 		logger.Error("Failed to check user cluster access", zap.Error(membershipErr))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: membershipErr.Error()})
 
 		return
 	}
@@ -431,13 +537,13 @@ func (h *ClusterHandler) DeleteCluster(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, domain.ErrClusterNotFound) {
 			logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
-			c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+			c.JSON(http.StatusNotFound, ErrorResponse{Error: "cluster not found"})
 
 			return
 		}
 
 		logger.Error("Failed to find cluster", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -448,7 +554,7 @@ func (h *ClusterHandler) DeleteCluster(c *gin.Context) {
 			zap.String("cluster_uuid", clusterUUID.String()),
 			zap.String("cluster_name", cluster.Name),
 			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -458,7 +564,7 @@ func (h *ClusterHandler) DeleteCluster(c *gin.Context) {
 		zap.String("cluster_name", cluster.Name),
 		zap.String("user_uuid", userUUID.String()))
 
-	c.JSON(http.StatusOK, gin.H{"message": "cluster marked for deletion"})
+	c.JSON(http.StatusOK, MessageResponse{Message: "cluster marked for deletion"})
 }
 
 type createJoinTokenRequest struct {
@@ -466,8 +572,24 @@ type createJoinTokenRequest struct {
 	Expiration string `binding:"required" json:"expiration"`
 }
 
-// CreateJoinToken creates a Headscale preauth key for a cluster.
-// The key allows nodes to join the cluster's Headscale network.
+// CreateJoinToken godoc
+// @Summary      Create a join token
+// @Description  Creates a Headscale preauth key and k0s join token for adding nodes to the cluster
+// @Tags         Clusters
+// @Accept       json
+// @Produce      json
+// @Param        workspace_uuid  path      string                  true  "Workspace UUID"
+// @Param        uuid            path      string                  true  "Cluster UUID"
+// @Param        request         body      CreateJoinTokenRequest  true  "Token configuration"
+// @Success      201             {object}  MessageResponse
+// @Failure      400             {object}  ErrorResponse
+// @Failure      401             {object}  ErrorResponse
+// @Failure      403             {object}  ErrorResponse
+// @Failure      404             {object}  ErrorResponse
+// @Failure      409             {object}  ErrorResponse  "Token already exists"
+// @Failure      500             {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /workspaces/{workspace_uuid}/clusters/{uuid}/join-token [post]
 func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
@@ -475,7 +597,7 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 	region, err := getRegionFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load region from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -495,7 +617,7 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 	userUUID, err := getUserUUIDFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load user UUID from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -513,13 +635,13 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 			logger.Warn("User does not have access to cluster",
 				zap.String("user_uuid", userUUID.String()),
 				zap.String("cluster_uuid", clusterUUID.String()))
-			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+			c.JSON(http.StatusForbidden, ErrorResponse{Error: "forbidden"})
 
 			return
 		}
 
 		logger.Error("Failed to check user cluster access", zap.Error(membershipErr))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: membershipErr.Error()})
 
 		return
 	}
@@ -530,7 +652,7 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 	err = c.ShouldBindJSON(&req)
 	if err != nil {
 		logger.Warn("Invalid create join token request", zap.Error(err))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request payload"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid request payload"})
 
 		return
 	}
@@ -541,7 +663,7 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 		logger.Warn("Invalid expiration duration format",
 			zap.String("expiration", req.Expiration),
 			zap.Error(err))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid expiration format, use duration string (e.g., '1h', '30m', '24h')"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid expiration format, use duration string (e.g., '1h', '30m', '24h')"})
 
 		return
 	}
@@ -550,13 +672,13 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, domain.ErrClusterNotFound) {
 			logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
-			c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+			c.JSON(http.StatusNotFound, ErrorResponse{Error: "cluster not found"})
 
 			return
 		}
 
 		logger.Error("Failed to find cluster", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -576,7 +698,7 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 			zap.String("cluster_uuid", clusterUUID.String()),
 			zap.String("token_name", req.Name),
 			zap.Error(err))
-		c.JSON(http.StatusConflict, gin.H{"error": "token with this name already exists"})
+		c.JSON(http.StatusConflict, ErrorResponse{Error: "token with this name already exists"})
 
 		return
 	}
@@ -584,7 +706,7 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 	// Create the Headscale preauth key first
 	headscaleSecretName, k0sTokenResourceName, err := h.generateJoinTokens(c.Request.Context(), logger, cluster, namespace, headscaleTokenName, k0sTokenName, req.Expiration, expirationDuration)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create token"})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to create token"})
 
 		return
 	}
@@ -600,11 +722,27 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 		zap.String("headscale_secret_name", headscaleSecretName),
 		zap.String("k0s_token_resource_name", k0sTokenResourceName))
 
-	c.JSON(http.StatusCreated, gin.H{"message": "join token created successfully"})
+	c.JSON(http.StatusCreated, MessageResponse{Message: "join token created successfully"})
 }
 
-// GetJoinToken retrieves the previously created Headscale and k0s join tokens and
-// returns them as a single base64 encoded envelope for client consumption.
+// GetJoinToken godoc
+// @Summary      Get a join token
+// @Description  Retrieves a previously created join token bundle (Headscale + k0s) as a base64 encoded envelope
+// @Tags         Clusters
+// @Produce      json
+// @Param        workspace_uuid  path      string  true  "Workspace UUID"
+// @Param        uuid            path      string  true  "Cluster UUID"
+// @Param        token_name      path      string  true  "Token name"
+// @Success      200             {object}  GetJoinTokenResponse
+// @Success      202             {object}  MessageResponse  "Token not ready yet"
+// @Failure      400             {object}  ErrorResponse
+// @Failure      401             {object}  ErrorResponse
+// @Failure      403             {object}  ErrorResponse
+// @Failure      404             {object}  ErrorResponse
+// @Failure      409             {object}  ErrorResponse  "Cluster not yet placed on a seed"
+// @Failure      500             {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /workspaces/{workspace_uuid}/clusters/{uuid}/join-token/{token_name} [get]
 func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
@@ -612,7 +750,7 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 	region, err := getRegionFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load region from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -629,7 +767,7 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 	userUUID, err := getUserUUIDFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load user UUID from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -647,13 +785,13 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 			logger.Warn("User does not have access to cluster",
 				zap.String("user_uuid", userUUID.String()),
 				zap.String("cluster_uuid", clusterUUID.String()))
-			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+			c.JSON(http.StatusForbidden, ErrorResponse{Error: "forbidden"})
 
 			return
 		}
 
 		logger.Error("Failed to check user cluster access", zap.Error(membershipErr))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: membershipErr.Error()})
 
 		return
 	}
@@ -662,13 +800,13 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, domain.ErrClusterNotFound) {
 			logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
-			c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+			c.JSON(http.StatusNotFound, ErrorResponse{Error: "cluster not found"})
 
 			return
 		}
 
 		logger.Error("Failed to find cluster", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -676,7 +814,7 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 	if cluster.SeedCluster == nil {
 		logger.Error("Cluster missing seed cluster reference",
 			zap.String("cluster_uuid", cluster.UUID.String()))
-		c.JSON(http.StatusConflict, gin.H{"error": "cluster not yet placed on a seed"})
+		c.JSON(http.StatusConflict, ErrorResponse{Error: "cluster not yet placed on a seed"})
 
 		return
 	}
@@ -687,7 +825,7 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 		logger.Warn("Missing token name in path",
 			zap.String("cluster_uuid", clusterUUID.String()),
 			zap.Error(err))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "token_name required in path"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "token_name required in path"})
 
 		return
 	}
@@ -716,7 +854,7 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 		logger.Error("Failed to render Headscale URL",
 			zap.String("cluster_uuid", cluster.UUID.String()),
 			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to render headscale url"})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to render headscale url"})
 
 		return
 	}
@@ -737,7 +875,7 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 		logger.Error("Failed to encode join token payload",
 			zap.String("cluster_uuid", cluster.UUID.String()),
 			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to encode token"})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to encode token"})
 
 		return
 	}
@@ -747,14 +885,28 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 		zap.String("workspace_uuid", workspaceUUID.String()),
 		zap.String("user_uuid", userUUID.String()))
 
-	c.JSON(http.StatusOK, gin.H{
-		"token":   encoded,
-		"version": envelope.Version,
+	c.JSON(http.StatusOK, GetJoinTokenResponse{
+		Token:   encoded,
+		Version: envelope.Version,
 	})
 }
 
-// ListJoinTokens lists all join tokens for a specific cluster by listing HeadscalePreAuthKey CRs.
-// Returns token names (without the -headscale-token suffix) and their expiration times.
+// ListJoinTokens godoc
+// @Summary      List join tokens
+// @Description  Lists all join tokens for a specific cluster with their expiration times
+// @Tags         Clusters
+// @Produce      json
+// @Param        workspace_uuid  path      string  true  "Workspace UUID"
+// @Param        uuid            path      string  true  "Cluster UUID"
+// @Success      200             {object}  ListJoinTokensResponse
+// @Failure      400             {object}  ErrorResponse
+// @Failure      401             {object}  ErrorResponse
+// @Failure      403             {object}  ErrorResponse
+// @Failure      404             {object}  ErrorResponse
+// @Failure      409             {object}  ErrorResponse  "Cluster not yet placed on a seed"
+// @Failure      500             {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /workspaces/{workspace_uuid}/clusters/{uuid}/join-tokens [get]
 func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
@@ -762,7 +914,7 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 	region, err := getRegionFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load region from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -782,7 +934,7 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 	userUUID, err := getUserUUIDFromContext(c)
 	if err != nil {
 		logger.Error("Failed to load user UUID from context", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -800,13 +952,13 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 			logger.Warn("User does not have access to cluster",
 				zap.String("user_uuid", userUUID.String()),
 				zap.String("cluster_uuid", clusterUUID.String()))
-			c.JSON(http.StatusForbidden, gin.H{"error": "forbidden"})
+			c.JSON(http.StatusForbidden, ErrorResponse{Error: "forbidden"})
 
 			return
 		}
 
 		logger.Error("Failed to check user cluster access", zap.Error(membershipErr))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": membershipErr.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: membershipErr.Error()})
 
 		return
 	}
@@ -815,13 +967,13 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, domain.ErrClusterNotFound) {
 			logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
-			c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+			c.JSON(http.StatusNotFound, ErrorResponse{Error: "cluster not found"})
 
 			return
 		}
 
 		logger.Error("Failed to find cluster", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 
 		return
 	}
@@ -829,7 +981,7 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 	if cluster.SeedCluster == nil {
 		logger.Error("Cluster missing seed cluster reference",
 			zap.String("cluster_uuid", cluster.UUID.String()))
-		c.JSON(http.StatusConflict, gin.H{"error": "cluster not yet placed on a seed"})
+		c.JSON(http.StatusConflict, ErrorResponse{Error: "cluster not yet placed on a seed"})
 
 		return
 	}
@@ -843,12 +995,12 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 			zap.String("cluster_uuid", clusterUUID.String()),
 			zap.String("namespace", namespace),
 			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to list join tokens"})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to list join tokens"})
 
 		return
 	}
 
-	tokens := make([]gin.H, 0, len(preAuthKeyList.Items))
+	tokens := make([]JoinTokenInfo, 0, len(preAuthKeyList.Items))
 	for _, key := range preAuthKeyList.Items {
 		// Extract the user-provided token name by removing the -headscale-token suffix
 		tokenName := h.extractTokenName(key.Name)
@@ -860,10 +1012,10 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 			continue
 		}
 
-		tokens = append(tokens, gin.H{
-			"name":       tokenName,
-			"expiration": key.Spec.Expiration,
-			"created_at": key.CreationTimestamp.Time,
+		tokens = append(tokens, JoinTokenInfo{
+			Name:       tokenName,
+			Expiration: key.Spec.Expiration,
+			CreatedAt:  key.CreationTimestamp.Time,
 		})
 	}
 
@@ -872,31 +1024,31 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 		zap.String("user_uuid", userUUID.String()),
 		zap.Int("count", len(tokens)))
 
-	c.JSON(http.StatusOK, gin.H{"tokens": tokens})
+	c.JSON(http.StatusOK, ListJoinTokensResponse{Tokens: tokens})
 }
 
-func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterReady bool, headscaleUserCreated bool) gin.H {
-	response := gin.H{
-		"uuid":              cluster.UUID,
-		"name":              cluster.Name,
-		"seed_cluster_uuid": cluster.SeedClusterUUID,
-		"workspace_uuid":    cluster.WorkspaceUUID,
-		"version_uuid":      cluster.ClusterVersionUUID,
-		"pod_cidr":          cluster.PodCIDR,
-		"service_cidr":      cluster.ServiceCIDR,
-		"plan_uuid":         cluster.PlanUUID,
-		"created_at":        cluster.CreatedAt,
-		"updated_at":        cluster.UpdatedAt,
-		"cluster_ready":     clusterReady,
-		"headscale_created": headscaleUserCreated,
+func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterReady bool, headscaleUserCreated bool) ClusterResponse {
+	response := ClusterResponse{
+		UUID:             cluster.UUID,
+		Name:             cluster.Name,
+		SeedClusterUUID:  cluster.SeedClusterUUID,
+		WorkspaceUUID:    cluster.WorkspaceUUID,
+		VersionUUID:      cluster.ClusterVersionUUID,
+		PodCIDR:          cluster.PodCIDR,
+		ServiceCIDR:      cluster.ServiceCIDR,
+		PlanUUID:         cluster.PlanUUID,
+		CreatedAt:        cluster.CreatedAt,
+		UpdatedAt:        cluster.UpdatedAt,
+		ClusterReady:     clusterReady,
+		HeadscaleCreated: headscaleUserCreated,
 	}
 
 	if cluster.Plan != nil {
-		response["plan_name"] = cluster.Plan.Name
+		response.PlanName = cluster.Plan.Name
 	}
 
 	if cluster.ClusterVersion != nil {
-		response["version"] = cluster.ClusterVersion.Name
+		response.Version = cluster.ClusterVersion.Name
 	}
 
 	return response
@@ -908,22 +1060,22 @@ func (h *ClusterHandler) handleUUIDParamError(c *gin.Context, logger *zap.Logger
 		switch {
 		case errors.Is(paramErr.Err, errParamMissing):
 			logger.Warn("Missing param in path", zap.String("param", paramName))
-			c.JSON(http.StatusBadRequest, gin.H{"error": paramName + " required in path"})
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: paramName + " required in path"})
 		case errors.Is(paramErr.Err, errParamInvalid):
 			logger.Warn("Invalid param", zap.String("param", paramName), zap.String("value", paramErr.Value))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid " + paramName})
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid " + paramName})
 		default:
 			logger.Error("Failed to resolve param", zap.String("param", paramName), zap.Error(err))
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid " + paramName})
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid " + paramName})
 		}
 	} else {
 		logger.Error("Failed to resolve param", zap.String("param", paramName), zap.Error(err))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid " + paramName})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid " + paramName})
 	}
 }
 
 func (h *ClusterHandler) decodeCreateClusterRequest(c *gin.Context, workspaceUUID uuid.UUID) (*domain.Cluster, error) {
-	var req createClusterRequest
+	var req CreateClusterRequest
 
 	err := c.ShouldBindJSON(&req)
 	if err != nil {
@@ -974,52 +1126,52 @@ func (h *ClusterHandler) handleCreateClusterError(c *gin.Context, err error, log
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.String("cluster_name", cluster.Name),
 			zap.String("pod_cidr", cluster.PodCIDR))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "pod cidr not within allowed ranges"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "pod cidr not within allowed ranges"})
 	case errors.Is(err, domain.ErrInvalidServiceCIDR):
 		logger.Warn("Service CIDR not within allowed ranges",
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.String("cluster_name", cluster.Name),
 			zap.String("service_cidr", cluster.ServiceCIDR))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "service cidr not within allowed ranges"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "service cidr not within allowed ranges"})
 	case errors.Is(err, domain.ErrCIDRsOverlap):
 		logger.Warn("Pod CIDR and Service CIDR overlap",
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.String("cluster_name", cluster.Name),
 			zap.String("pod_cidr", cluster.PodCIDR),
 			zap.String("service_cidr", cluster.ServiceCIDR))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "pod cidr and service cidr must not overlap"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "pod cidr and service cidr must not overlap"})
 	case errors.Is(err, domain.ErrClusterVersionNotFound):
 		logger.Warn("Requested cluster version not found",
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.String("cluster_name", cluster.Name),
 			zap.String("version_uuid", cluster.ClusterVersionUUID.String()))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid version uuid"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid version uuid"})
 	case errors.Is(err, domain.ErrClusterVersionUnavailable):
 		logger.Warn("Requested cluster version unavailable",
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.String("cluster_name", cluster.Name),
 			zap.String("version_uuid", cluster.ClusterVersionUUID.String()))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "version unavailable"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "version unavailable"})
 	case errors.Is(err, domain.ErrClusterPlanNotFound):
 		logger.Warn("Requested cluster plan not found",
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.String("cluster_name", cluster.Name),
 			zap.String("plan_uuid", cluster.PlanUUID.String()))
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid cluster plan uuid"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid cluster plan uuid"})
 	case errors.Is(err, domain.ErrNoActiveSeeds) || errors.Is(err, domain.ErrInsufficientCapacity):
 		logger.Warn("Insufficient capacity for cluster placement",
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.String("cluster_name", cluster.Name),
 			zap.String("plan_uuid", cluster.PlanUUID.String()),
 			zap.Error(err))
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": err.Error()})
+		c.JSON(http.StatusServiceUnavailable, ErrorResponse{Error: err.Error()})
 	default:
 		logger.Error("Failed to create cluster",
 			zap.String("workspace_uuid", workspaceUUID.String()),
 			zap.String("cluster_name", cluster.Name),
 			zap.String("plan_uuid", cluster.PlanUUID.String()),
 			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 	}
 }
 
@@ -1173,11 +1325,11 @@ func (h *ClusterHandler) fetchK0sToken(ctx context.Context, logger *zap.Logger, 
 func (h *ClusterHandler) handleFetchTokenError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, errTokenNotFound):
-		c.JSON(http.StatusNotFound, gin.H{"error": "join token not found"})
+		c.JSON(http.StatusNotFound, ErrorResponse{Error: "join token not found"})
 	case errors.Is(err, errTokenNotReady):
-		c.JSON(http.StatusAccepted, gin.H{"message": "token not ready"})
+		c.JSON(http.StatusAccepted, MessageResponse{Message: "token not ready"})
 	default:
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
 	}
 }
 

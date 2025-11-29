@@ -1,0 +1,1026 @@
+basePath: /v1
+definitions:
+  internal_handler.ClusterResponse:
+    description: Cluster information.
+    properties:
+      cluster_ready:
+        example: true
+        type: boolean
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      headscale_created:
+        example: true
+        type: boolean
+      name:
+        example: my-cluster
+        type: string
+      plan_name:
+        example: starter
+        type: string
+      plan_uuid:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      pod_cidr:
+        example: 10.244.0.0/16
+        type: string
+      seed_cluster_uuid:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      service_cidr:
+        example: 10.96.0.0/12
+        type: string
+      updated_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      uuid:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      version:
+        example: 1.29.0
+        type: string
+      version_uuid:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      workspace_uuid:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  internal_handler.ClusterVersionResponse:
+    description: Cluster version information.
+    properties:
+      available:
+        example: true
+        type: boolean
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      name:
+        example: 1.29.0
+        type: string
+      updated_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      uuid:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  internal_handler.CreateClusterRequest:
+    description: Create cluster request.
+    properties:
+      name:
+        example: my-cluster
+        type: string
+      plan_uuid:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+      pod_cidr:
+        example: 10.244.0.0/16
+        type: string
+      service_cidr:
+        example: 10.96.0.0/12
+        type: string
+      version_uuid:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    required:
+    - name
+    - plan_uuid
+    - pod_cidr
+    - service_cidr
+    - version_uuid
+    type: object
+  internal_handler.CreateJoinTokenRequest:
+    description: Create join token request.
+    properties:
+      expiration:
+        example: 24h
+        type: string
+      name:
+        example: worker-token
+        type: string
+    required:
+    - expiration
+    - name
+    type: object
+  internal_handler.CreateWorkspaceRequest:
+    description: Create workspace request.
+    properties:
+      description:
+        example: Development workspace for my team
+        maxLength: 1000
+        type: string
+      name:
+        example: My Workspace
+        maxLength: 255
+        type: string
+    required:
+    - name
+    type: object
+  internal_handler.ErrorResponse:
+    properties:
+      error:
+        example: something went wrong
+        type: string
+    type: object
+  internal_handler.GetJoinTokenResponse:
+    description: Join token response with encoded token bundle.
+    properties:
+      token:
+        example: eyJ2ZXJzaW9uIjoxLC...
+        type: string
+      version:
+        example: 1
+        type: integer
+    type: object
+  internal_handler.JoinTokenInfo:
+    description: Join token information.
+    properties:
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      expiration:
+        example: "2024-01-16T10:30:00Z"
+        type: string
+      name:
+        example: worker-token
+        type: string
+    type: object
+  internal_handler.ListClusterVersionsResponse:
+    description: List of cluster versions.
+    properties:
+      cluster_versions:
+        items:
+          $ref: '#/definitions/internal_handler.ClusterVersionResponse'
+        type: array
+    type: object
+  internal_handler.ListClustersResponse:
+    description: List of clusters.
+    properties:
+      clusters:
+        items:
+          $ref: '#/definitions/internal_handler.ClusterResponse'
+        type: array
+    type: object
+  internal_handler.ListJoinTokensResponse:
+    description: List of join tokens.
+    properties:
+      tokens:
+        items:
+          $ref: '#/definitions/internal_handler.JoinTokenInfo'
+        type: array
+    type: object
+  internal_handler.ListPlansResponse:
+    description: List of cluster plans.
+    properties:
+      plans:
+        items:
+          $ref: '#/definitions/internal_handler.PlanResponse'
+        type: array
+    type: object
+  internal_handler.ListRegionsResponse:
+    description: List of regions.
+    properties:
+      regions:
+        items:
+          $ref: '#/definitions/internal_handler.RegionResponse'
+        type: array
+    type: object
+  internal_handler.ListWorkspacesResponse:
+    description: List of workspaces.
+    properties:
+      workspaces:
+        items:
+          $ref: '#/definitions/internal_handler.WorkspaceResponse'
+        type: array
+    type: object
+  internal_handler.LoginRequest:
+    description: User login request.
+    properties:
+      email:
+        example: user@example.com
+        type: string
+      password:
+        example: securepassword123
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  internal_handler.LoginResponse:
+    description: Login response with JWT tokens.
+    properties:
+      access_token:
+        example: eyJhbGciOiJIUzI1NiIs...
+        type: string
+      refresh_token:
+        example: eyJhbGciOiJIUzI1NiIs...
+        type: string
+    type: object
+  internal_handler.MessageResponse:
+    properties:
+      message:
+        example: operation completed successfully
+        type: string
+    type: object
+  internal_handler.PlanResponse:
+    description: Cluster plan information.
+    properties:
+      cpu:
+        example: 2
+        type: integer
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      description:
+        example: Starter plan with 2 vCPU and 4GB RAM
+        type: string
+      name:
+        example: starter
+        type: string
+      price:
+        example: 29.99
+        type: number
+      ram:
+        example: 4096
+        type: integer
+      replicas:
+        example: 1
+        type: integer
+      storage:
+        example: 50
+        type: integer
+      updated_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      uuid:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  internal_handler.RefreshTokenRequest:
+    description: Refresh token request.
+    properties:
+      refresh_token:
+        example: eyJhbGciOiJIUzI1NiIs...
+        type: string
+    required:
+    - refresh_token
+    type: object
+  internal_handler.RefreshTokenResponse:
+    description: Refresh token response with new access token.
+    properties:
+      access_token:
+        example: eyJhbGciOiJIUzI1NiIs...
+        type: string
+    type: object
+  internal_handler.RegionResponse:
+    description: Region information.
+    properties:
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      enabled:
+        example: true
+        type: boolean
+      location:
+        example: Virginia, USA
+        type: string
+      name:
+        example: US East (N. Virginia)
+        type: string
+      region_area:
+        example: North America
+        type: string
+      slug:
+        example: us-east-1
+        type: string
+      updated_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      uuid:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+  internal_handler.SignUpRequest:
+    description: User registration request.
+    properties:
+      email:
+        example: user@example.com
+        maxLength: 255
+        type: string
+      first_name:
+        example: John
+        maxLength: 50
+        type: string
+      last_name:
+        example: Doe
+        maxLength: 50
+        type: string
+      password:
+        example: securepassword123
+        minLength: 8
+        type: string
+    required:
+    - email
+    - first_name
+    - last_name
+    - password
+    type: object
+  internal_handler.SwaggerValidationError:
+    properties:
+      field:
+        example: email
+        type: string
+      message:
+        example: must be a valid email address
+        type: string
+    type: object
+  internal_handler.UserResponse:
+    description: User profile information.
+    properties:
+      email_address:
+        example: user@example.com
+        type: string
+      first_name:
+        example: John
+        type: string
+      last_name:
+        example: Doe
+        type: string
+    type: object
+  internal_handler.ValidationErrorsResponse:
+    properties:
+      errors:
+        items:
+          $ref: '#/definitions/internal_handler.SwaggerValidationError'
+        type: array
+    type: object
+  internal_handler.WorkspaceResponse:
+    description: Workspace information.
+    properties:
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      description:
+        example: Development workspace for my team
+        type: string
+      name:
+        example: My Workspace
+        type: string
+      updated_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      uuid:
+        example: 550e8400-e29b-41d4-a716-446655440000
+        type: string
+    type: object
+info:
+  contact:
+    email: support@infrado.com
+    name: Infrado Support
+    url: https://infrado.com/support
+  description: |-
+    Infracore is a region-scoped control plane. All requests must include a host
+    whose leading subdomain matches a valid region slug (for example us1.api.infrado.com).
+    Endpoints under /v1 are documented below, along with their request and response payloads.
+  license:
+    name: Proprietary
+    url: https://infrado.com/terms
+  title: Infracore API
+  version: 0.1.0
+paths:
+  /cluster/plans:
+    get:
+      description: Returns available cluster plans with CPU, RAM, storage, and pricing
+        information
+      parameters:
+      - description: Maximum number of results (default 100, max 1000)
+        in: query
+        name: limit
+        type: integer
+      - description: Offset for pagination (default 0)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.ListPlansResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List cluster plans
+      tags:
+      - Plans
+  /cluster/versions:
+    get:
+      description: Returns available Kubernetes versions for cluster creation
+      parameters:
+      - description: Filter by availability (true/false)
+        in: query
+        name: available
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.ListClusterVersionsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List cluster versions
+      tags:
+      - Versions
+  /login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticate user and return JWT access and refresh tokens
+      parameters:
+      - description: Login credentials
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handler.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.LoginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ValidationErrorsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      summary: Sign in with email and password
+      tags:
+      - Auth
+  /refresh-token:
+    post:
+      consumes:
+      - application/json
+      description: Exchange a valid refresh token for a new access token
+      parameters:
+      - description: Refresh token
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handler.RefreshTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.RefreshTokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ValidationErrorsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Refresh access token
+      tags:
+      - Auth
+  /regions:
+    get:
+      description: Returns available regions for cluster deployment
+      parameters:
+      - description: Maximum number of results (default 100, max 1000)
+        in: query
+        name: limit
+        type: integer
+      - description: Offset for pagination (default 0)
+        in: query
+        name: offset
+        type: integer
+      - description: Filter by enabled status (true/false)
+        in: query
+        name: enabled
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.ListRegionsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List regions
+      tags:
+      - Regions
+  /signup:
+    post:
+      consumes:
+      - application/json
+      description: Register a new user with email, password, and profile information
+      parameters:
+      - description: User registration details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handler.SignUpRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_handler.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ValidationErrorsResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      summary: Create a new user account
+      tags:
+      - Auth
+  /user:
+    get:
+      description: Returns the authenticated user's profile information
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.UserResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get current user profile
+      tags:
+      - User
+  /workspaces:
+    get:
+      description: Returns all workspaces the authenticated user belongs to
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.ListWorkspacesResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List user workspaces
+      tags:
+      - Workspaces
+    post:
+      consumes:
+      - application/json
+      description: Create a new workspace for the authenticated user
+      parameters:
+      - description: Workspace details
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handler.CreateWorkspaceRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_handler.WorkspaceResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ValidationErrorsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a new workspace
+      tags:
+      - Workspaces
+  /workspaces/{workspace_uuid}/clusters:
+    get:
+      description: Returns all clusters belonging to the specified workspace. User
+        must be a member of the workspace.
+      parameters:
+      - description: Workspace UUID
+        in: path
+        name: workspace_uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.ListClustersResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List clusters in a workspace
+      tags:
+      - Clusters
+    post:
+      consumes:
+      - application/json
+      description: Creates a new Kubernetes cluster within a workspace and places
+        it on the optimal seed based on current capacity and scoring.
+      parameters:
+      - description: Workspace UUID
+        in: path
+        name: workspace_uuid
+        required: true
+        type: string
+      - description: Cluster configuration
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handler.CreateClusterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_handler.ClusterResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "503":
+          description: Insufficient capacity
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a new cluster
+      tags:
+      - Clusters
+  /workspaces/{workspace_uuid}/clusters/{uuid}:
+    delete:
+      description: Marks a cluster for deletion and initiates async cleanup of cluster
+        resources
+      parameters:
+      - description: Workspace UUID
+        in: path
+        name: workspace_uuid
+        required: true
+        type: string
+      - description: Cluster UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a cluster
+      tags:
+      - Clusters
+    get:
+      description: Returns detailed information about a specific cluster including
+        its ready status
+      parameters:
+      - description: Workspace UUID
+        in: path
+        name: workspace_uuid
+        required: true
+        type: string
+      - description: Cluster UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.ClusterResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get cluster details
+      tags:
+      - Clusters
+  /workspaces/{workspace_uuid}/clusters/{uuid}/join-token:
+    post:
+      consumes:
+      - application/json
+      description: Creates a Headscale preauth key and k0s join token for adding nodes
+        to the cluster
+      parameters:
+      - description: Workspace UUID
+        in: path
+        name: workspace_uuid
+        required: true
+        type: string
+      - description: Cluster UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      - description: Token configuration
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handler.CreateJoinTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_handler.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "409":
+          description: Token already exists
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a join token
+      tags:
+      - Clusters
+  /workspaces/{workspace_uuid}/clusters/{uuid}/join-token/{token_name}:
+    get:
+      description: Retrieves a previously created join token bundle (Headscale + k0s)
+        as a base64 encoded envelope
+      parameters:
+      - description: Workspace UUID
+        in: path
+        name: workspace_uuid
+        required: true
+        type: string
+      - description: Cluster UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      - description: Token name
+        in: path
+        name: token_name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.GetJoinTokenResponse'
+        "202":
+          description: Token not ready yet
+          schema:
+            $ref: '#/definitions/internal_handler.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "409":
+          description: Cluster not yet placed on a seed
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get a join token
+      tags:
+      - Clusters
+  /workspaces/{workspace_uuid}/clusters/{uuid}/join-tokens:
+    get:
+      description: Lists all join tokens for a specific cluster with their expiration
+        times
+      parameters:
+      - description: Workspace UUID
+        in: path
+        name: workspace_uuid
+        required: true
+        type: string
+      - description: Cluster UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.ListJoinTokensResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "409":
+          description: Cluster not yet placed on a seed
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List join tokens
+      tags:
+      - Clusters
+securityDefinitions:
+  BearerAuth:
+    description: 'JWT token in format: Bearer {token}'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
