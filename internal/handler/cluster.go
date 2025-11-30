@@ -1074,6 +1074,134 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 	c.JSON(http.StatusOK, ListJoinTokensResponse{Tokens: tokens})
 }
 
+// DownloadKubeconfig godoc
+// @Summary      Download cluster kubeconfig
+// @Description  Downloads the kubeconfig file for accessing the cluster
+// @Tags         Clusters
+// @Produce      application/x-yaml
+// @Param        workspace_uuid  path      string  true  "Workspace UUID"
+// @Param        uuid            path      string  true  "Cluster UUID"
+// @Success      200             {file}    string  "Kubeconfig YAML file"
+// @Failure      400             {object}  ErrorResponse
+// @Failure      401             {object}  ErrorResponse
+// @Failure      403             {object}  ErrorResponse
+// @Failure      404             {object}  ErrorResponse
+// @Failure      409             {object}  ErrorResponse  "Cluster not yet placed on a seed"
+// @Failure      500             {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /workspaces/{workspace_uuid}/clusters/{uuid}/kubeconfig [get]
+func (h *ClusterHandler) DownloadKubeconfig(c *gin.Context) {
+	requestID := c.GetString("request_id")
+	logger := h.logger.With(zap.String("request_id", requestID))
+
+	region, err := getRegionFromContext(c)
+	if err != nil {
+		logger.Error("Failed to load region from context", zap.Error(err))
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	logger = logger.With(zap.String("region_uuid", region.UUID.String()))
+
+	clusterUUID, err := getUUIDParam(c, "uuid")
+	if err != nil {
+		h.handleUUIDParamError(c, logger, err, "uuid")
+
+		return
+	}
+
+	logger.Debug("Processing download kubeconfig request",
+		zap.String("cluster_uuid", clusterUUID.String()))
+
+	userUUID, err := getUserUUIDFromContext(c)
+	if err != nil {
+		logger.Error("Failed to load user UUID from context", zap.Error(err))
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	workspaceUUID, err := getUUIDParam(c, "workspace_uuid")
+	if err != nil {
+		h.handleUUIDParamError(c, logger, err, "workspace_uuid")
+
+		return
+	}
+
+	membershipErr := h.userRepo.EnsureWorkspaceMembership(c.Request.Context(), userUUID, workspaceUUID)
+	if membershipErr != nil {
+		if errors.Is(membershipErr, domain.ErrForbidden) {
+			logger.Warn("User does not have access to cluster",
+				zap.String("user_uuid", userUUID.String()),
+				zap.String("cluster_uuid", clusterUUID.String()))
+			c.JSON(http.StatusForbidden, ErrorResponse{Error: "forbidden"})
+
+			return
+		}
+
+		logger.Error("Failed to check user cluster access", zap.Error(membershipErr))
+		apiErr := SanitizeError(membershipErr)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	cluster, err := h.clusterRepo.FindByUUID(c.Request.Context(), clusterUUID)
+	if err != nil {
+		if errors.Is(err, domain.ErrClusterNotFound) {
+			logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
+			c.JSON(http.StatusNotFound, ErrorResponse{Error: "cluster not found"})
+
+			return
+		}
+
+		logger.Error("Failed to find cluster", zap.Error(err))
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	if cluster.SeedCluster == nil {
+		logger.Error("Cluster missing seed cluster reference",
+			zap.String("cluster_uuid", cluster.UUID.String()))
+		c.JSON(http.StatusConflict, ErrorResponse{Error: "cluster not yet placed on a seed"})
+
+		return
+	}
+
+	kubeconfig, err := h.clusterSvc.GetKubeconfig(c.Request.Context(), cluster)
+	if err != nil {
+		if errors.Is(err, service.ErrKubeconfigSecretNotReady) {
+			logger.Warn("Kubeconfig not ready for cluster",
+				zap.String("cluster_uuid", clusterUUID.String()))
+			c.JSON(http.StatusAccepted, MessageResponse{Message: "kubeconfig not ready"})
+
+			return
+		}
+
+		logger.Error("Failed to get kubeconfig",
+			zap.String("cluster_uuid", clusterUUID.String()),
+			zap.Error(err))
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	logger.Info("Kubeconfig downloaded successfully",
+		zap.String("cluster_uuid", clusterUUID.String()),
+		zap.String("cluster_name", cluster.Name),
+		zap.String("user_uuid", userUUID.String()))
+
+	filename := cluster.Name + "-kubeconfig.yaml"
+	c.Header("Content-Disposition", "attachment; filename="+filename)
+	c.Data(http.StatusOK, "application/x-yaml", kubeconfig)
+}
+
 func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterReady bool, headscaleUserCreated bool) ClusterResponse {
 	response := ClusterResponse{
 		UUID:             cluster.UUID,

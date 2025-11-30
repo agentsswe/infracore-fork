@@ -19,7 +19,8 @@ import (
 )
 
 var (
-	errSeedClusterSlugRequired = errors.New("seed cluster slug is required for namespace deletion")
+	errSeedClusterSlugRequired  = errors.New("seed cluster slug is required for namespace deletion")
+	ErrKubeconfigSecretNotReady = errors.New("kubeconfig secret not ready")
 )
 
 // ClusterService orchestrates lifecycle operations for clusters, including
@@ -343,6 +344,68 @@ func (s *ClusterService) DeleteCluster(ctx context.Context, cluster *domain.Clus
 		zap.String("seed_uuid", cluster.SeedClusterUUID.String()))
 
 	return nil
+}
+
+// GetKubeconfig retrieves the kubeconfig for a cluster from its seed cluster.
+// The kubeconfig is stored in a Secret named <clustername>-kubeconfig in the cluster's namespace.
+func (s *ClusterService) GetKubeconfig(ctx context.Context, cluster *domain.Cluster) ([]byte, error) {
+	if cluster == nil {
+		return nil, domain.ErrClusterNotFound
+	}
+
+	if cluster.SeedCluster == nil || cluster.SeedCluster.Slug == "" {
+		return nil, errSeedClusterSlugRequired
+	}
+
+	clientset, err := s.k8sClientBuilder.BuildClientset(ctx, cluster.SeedCluster.Slug)
+	if err != nil {
+		s.logger.Error("Failed to build kubernetes clientset for seed cluster",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("seed_slug", cluster.SeedCluster.Slug),
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to build kubernetes clientset: %w", err)
+	}
+
+	namespace := cluster.GetNamespace()
+	secretName := cluster.Name + "-kubeconfig"
+
+	secret, err := clientset.CoreV1().Secrets(namespace).Get(ctx, secretName, metav1.GetOptions{})
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			s.logger.Debug("Kubeconfig secret not found, cluster not ready yet",
+				zap.String("cluster_uuid", cluster.UUID.String()),
+				zap.String("namespace", namespace),
+				zap.String("secret_name", secretName))
+
+			return nil, ErrKubeconfigSecretNotReady
+		}
+
+		s.logger.Error("Failed to get kubeconfig secret",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("namespace", namespace),
+			zap.String("secret_name", secretName),
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to get kubeconfig secret: %w", err)
+	}
+
+	kubeconfigData, ok := secret.Data["value"]
+	if !ok || len(kubeconfigData) == 0 {
+		s.logger.Warn("Kubeconfig secret missing 'value' key or empty",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("namespace", namespace),
+			zap.String("secret_name", secretName))
+
+		return nil, ErrKubeconfigSecretNotReady
+	}
+
+	s.logger.Info("Retrieved kubeconfig for cluster",
+		zap.String("cluster_uuid", cluster.UUID.String()),
+		zap.String("cluster_name", cluster.Name),
+		zap.String("namespace", namespace))
+
+	return kubeconfigData, nil
 }
 
 // deleteClusterNamespace deletes the namespace for a cluster from the seed cluster, which will cascade delete
