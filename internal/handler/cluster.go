@@ -35,8 +35,8 @@ type CreateClusterRequest struct {
 type ClusterResponse struct {
 	UUID             uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"uuid"`
 	Name             string    `example:"my-cluster"                           json:"name"`
-	Description      string    `example:"My production cluster"                json:"description,omitempty"`
-	Tags             []string  `example:"production,us-east"                   json:"tags,omitempty"`
+	Description      *string   `example:"My production cluster"                json:"description"`
+	Tags             []string  `example:"production,us-east"                   json:"tags"`
 	SeedClusterUUID  uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"seed_cluster_uuid"`
 	WorkspaceUUID    uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"workspace_uuid"`
 	VersionUUID      uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"version_uuid"`
@@ -1075,11 +1075,21 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 }
 
 func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterReady bool, headscaleUserCreated bool) ClusterResponse {
+	var description *string
+	if cluster.Description != "" {
+		description = &cluster.Description
+	}
+
+	var tags []string
+	if cluster.Tags != nil && len(cluster.Tags) > 0 {
+		tags = cluster.Tags
+	}
+
 	response := ClusterResponse{
 		UUID:             cluster.UUID,
 		Name:             cluster.Name,
-		Description:      cluster.Description,
-		Tags:             cluster.Tags,
+		Description:      description,
+		Tags:             tags,
 		SeedClusterUUID:  cluster.SeedClusterUUID,
 		WorkspaceUUID:    cluster.WorkspaceUUID,
 		VersionUUID:      cluster.ClusterVersionUUID,
