@@ -68,6 +68,7 @@ func (c *Composer) Compose(cluster *domain.Cluster, seedCluster *domain.SeedClus
 		newNamespaceComponent(),
 		newHeadscaleComponent(c.config, c.runtimeClient),
 		newClusterComponent(c.config),
+		newIngressTCPComponent(c.config),
 	)
 
 	return aggregator.Compose(cluster, seedCluster)
