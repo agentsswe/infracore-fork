@@ -22,8 +22,8 @@ import (
 // @Description Create cluster request.
 type CreateClusterRequest struct {
 	Name        string    `binding:"required"              example:"my-cluster"                           json:"name"`
-	Description string    `example:"My production cluster" json:"description"`
-	Tags        []string  `example:"production,us-east"    json:"tags"`
+	Description string    `example:"My production cluster" json:"description,omitempty"`
+	Tags        []string  `example:"production,us-east"    json:"tags,omitempty"`
 	VersionUUID uuid.UUID `binding:"required"              example:"550e8400-e29b-41d4-a716-446655440000" json:"version_uuid"`
 	PodCIDR     string    `binding:"required"              example:"10.244.0.0/16"                        json:"pod_cidr"`
 	ServiceCIDR string    `binding:"required"              example:"10.96.0.0/12"                         json:"service_cidr"`
