@@ -1043,6 +1043,56 @@ paths:
       summary: List join tokens
       tags:
       - Clusters
+  /workspaces/{workspace_uuid}/clusters/{uuid}/kubeconfig:
+    get:
+      description: Downloads the kubeconfig file for accessing the cluster
+      parameters:
+      - description: Workspace UUID
+        in: path
+        name: workspace_uuid
+        required: true
+        type: string
+      - description: Cluster UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/x-yaml
+      responses:
+        "200":
+          description: Kubeconfig YAML file
+          schema:
+            type: file
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "409":
+          description: Cluster not yet placed on a seed
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Download cluster kubeconfig
+      tags:
+      - Clusters
 securityDefinitions:
   BearerAuth:
     description: 'JWT token in format: Bearer {token}'
