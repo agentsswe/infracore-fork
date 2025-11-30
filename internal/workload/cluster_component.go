@@ -1,8 +1,6 @@
 package workload
 
 import (
-	"fmt"
-
 	"github.com/infradohq/infracore/internal/config"
 	"github.com/infradohq/infracore/internal/domain"
 	cpv1 "github.com/k0sproject/k0smotron/api/controlplane/v1beta1"
@@ -25,13 +23,12 @@ func newClusterComponent(cfg *config.Config) ComponentComposer {
 
 func (c *clusterComponent) Compose(cluster *domain.Cluster, seedCluster *domain.SeedCluster) ([]client.Object, error) {
 	namespace := cluster.GetNamespace()
-	clusterUUIDLowerCase := namespace
 	podCIDR := cluster.PodCIDR
 	serviceCIDR := cluster.ServiceCIDR
 	replicas := cluster.Plan.Replicas
 	version := cluster.ClusterVersion.Name
 
-	externalAddress := fmt.Sprintf("%s.%s", clusterUUIDLowerCase, fmt.Sprintf(c.cfg.Kubernetes.Workload.DomainTemplate, seedCluster.Slug, seedCluster.Region.Slug))
+	externalAddress := cluster.GetExternalAddress(c.cfg.Kubernetes.Workload.DomainTemplate)
 
 	remote := c.buildRemoteCluster(cluster.Name, namespace)
 	controlPlane := c.buildControlPlane(cluster.Name, namespace, replicas, version, externalAddress, cluster.APIPort, cluster.KonnectivityPort)

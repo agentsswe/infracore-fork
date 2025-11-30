@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -21,6 +22,8 @@ type Cluster struct {
 
 	UUID               uuid.UUID       `bun:"uuid,pk,type:uuid,default:gen_random_uuid(),nullzero"`
 	Name               string          `bun:"name,notnull"                                         validate:"required,max=253,min=1,lowercase,dns1123subdomain"`
+	Description        string          `bun:"description,nullzero"                                 validate:"max=1024"`
+	Tags               []string        `bun:"tags,array,nullzero"                                  validate:"max=50,dive,max=255"`
 	SeedClusterUUID    uuid.UUID       `bun:"seed_cluster_uuid,type:uuid,notnull"                  validate:"required"`
 	SeedCluster        *SeedCluster    `bun:"rel:belongs-to,join:seed_cluster_uuid=uuid"`
 	WorkspaceUUID      uuid.UUID       `bun:"workspace_uuid,type:uuid,notnull"                     validate:"required"`
@@ -58,11 +61,27 @@ func (c *Cluster) GetNamespace() string {
 	return strings.ToLower(c.UUID.String())
 }
 
+// GetExternalAddress returns the external address for the cluster control plane.
+// Returns empty string if seed cluster or region is not loaded.
+// The domainTemplate should have two %s placeholders: first for seed slug, second for region slug.
+// Example template: "cluster.%s.seed.%s.infrado.cloud".
+func (c *Cluster) GetExternalAddress(domainTemplate string) string {
+	if c.SeedCluster == nil || c.SeedCluster.Region == nil {
+		return ""
+	}
+
+	namespace := c.GetNamespace()
+	domain := fmt.Sprintf(domainTemplate, c.SeedCluster.Slug, c.SeedCluster.Region.Slug)
+
+	return fmt.Sprintf("%s.%s", namespace, domain)
+}
+
 // ClusterQueryOptions defines optional flags for cluster lookups.
 type ClusterQueryOptions struct {
 	IncludeDeleted        bool
 	PreloadPlan           bool
 	PreloadClusterVersion bool
+	PreloadSeedCluster    bool
 }
 
 type ClusterRepository interface {

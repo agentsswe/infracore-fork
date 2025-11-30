@@ -152,6 +152,7 @@ func main() {
 		headscaleService,
 		k0sTokenService,
 		cfg.Kubernetes.Workload.Headscale.DomainTemplate,
+		cfg.Kubernetes.Workload.DomainTemplate,
 		logger,
 	)
 	planHandler := handler.NewPlanHandler(planService, logger)

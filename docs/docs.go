@@ -1002,6 +1002,14 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2024-01-15T10:30:00Z"
                 },
+                "description": {
+                    "type": "string",
+                    "example": "My production cluster"
+                },
+                "external_address": {
+                    "type": "string",
+                    "example": "cluster.seed1.us-east.infrado.cloud"
+                },
                 "headscale_created": {
                     "type": "boolean",
                     "example": true
@@ -1009,6 +1017,10 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "my-cluster"
+                },
+                "network_type": {
+                    "type": "string",
+                    "example": "calico"
                 },
                 "plan_name": {
                     "type": "string",
@@ -1029,6 +1041,16 @@ const docTemplate = `{
                 "service_cidr": {
                     "type": "string",
                     "example": "10.96.0.0/12"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "production",
+                        "us-east"
+                    ]
                 },
                 "updated_at": {
                     "type": "string",
@@ -1089,6 +1111,10 @@ const docTemplate = `{
                 "version_uuid"
             ],
             "properties": {
+                "description": {
+                    "type": "string",
+                    "example": "My production cluster"
+                },
                 "name": {
                     "type": "string",
                     "example": "my-cluster"
@@ -1104,6 +1130,16 @@ const docTemplate = `{
                 "service_cidr": {
                     "type": "string",
                     "example": "10.96.0.0/12"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "production",
+                        "us-east"
+                    ]
                 },
                 "version_uuid": {
                     "type": "string",

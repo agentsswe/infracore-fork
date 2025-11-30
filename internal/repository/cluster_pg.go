@@ -108,7 +108,8 @@ func (r *clusterRepo) FindByWorkspaceUUID(ctx context.Context, workspaceUUID uui
 	r.logger.Debug("Finding clusters by workspace UUID",
 		zap.String("workspace_uuid", workspaceUUID.String()),
 		zap.Bool("include_deleted", opts.IncludeDeleted),
-		zap.Bool("preload_plan", opts.PreloadPlan))
+		zap.Bool("preload_plan", opts.PreloadPlan),
+		zap.Bool("preload_seed_cluster", opts.PreloadSeedCluster))
 
 	var clusters []*domain.Cluster
 
@@ -126,6 +127,15 @@ func (r *clusterRepo) FindByWorkspaceUUID(ctx context.Context, workspaceUUID uui
 	if opts.PreloadClusterVersion {
 		query.Relation("ClusterVersion", func(q *bun.SelectQuery) *bun.SelectQuery {
 			return q.Column("uuid", "name", "available")
+		})
+	}
+
+	if opts.PreloadSeedCluster {
+		query.Relation("SeedCluster", func(q *bun.SelectQuery) *bun.SelectQuery {
+			return q.Column("uuid", "slug", "region_uuid")
+		})
+		query.Relation("SeedCluster.Region", func(q *bun.SelectQuery) *bun.SelectQuery {
+			return q.Column("uuid", "slug")
 		})
 	}
 

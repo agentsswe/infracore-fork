@@ -9,11 +9,20 @@ definitions:
       created_at:
         example: "2024-01-15T10:30:00Z"
         type: string
+      description:
+        example: My production cluster
+        type: string
+      external_address:
+        example: cluster.seed1.us-east.infrado.cloud
+        type: string
       headscale_created:
         example: true
         type: boolean
       name:
         example: my-cluster
+        type: string
+      network_type:
+        example: calico
         type: string
       plan_name:
         example: starter
@@ -30,6 +39,13 @@ definitions:
       service_cidr:
         example: 10.96.0.0/12
         type: string
+      tags:
+        example:
+        - production
+        - us-east
+        items:
+          type: string
+        type: array
       updated_at:
         example: "2024-01-15T10:30:00Z"
         type: string
@@ -68,6 +84,9 @@ definitions:
   internal_handler.CreateClusterRequest:
     description: Create cluster request.
     properties:
+      description:
+        example: My production cluster
+        type: string
       name:
         example: my-cluster
         type: string
@@ -80,6 +99,13 @@ definitions:
       service_cidr:
         example: 10.96.0.0/12
         type: string
+      tags:
+        example:
+        - production
+        - us-east
+        items:
+          type: string
+        type: array
       version_uuid:
         example: 550e8400-e29b-41d4-a716-446655440000
         type: string

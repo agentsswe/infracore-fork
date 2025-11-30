@@ -21,11 +21,13 @@ import (
 // CreateClusterRequest represents the create cluster request payload.
 // @Description Create cluster request.
 type CreateClusterRequest struct {
-	Name        string    `binding:"required" example:"my-cluster"                           json:"name"`
-	VersionUUID uuid.UUID `binding:"required" example:"550e8400-e29b-41d4-a716-446655440000" json:"version_uuid"`
-	PodCIDR     string    `binding:"required" example:"10.244.0.0/16"                        json:"pod_cidr"`
-	ServiceCIDR string    `binding:"required" example:"10.96.0.0/12"                         json:"service_cidr"`
-	PlanUUID    uuid.UUID `binding:"required" example:"550e8400-e29b-41d4-a716-446655440000" json:"plan_uuid"`
+	Name        string    `binding:"required"              example:"my-cluster"                           json:"name"`
+	Description string    `example:"My production cluster" json:"description,omitempty"`
+	Tags        []string  `example:"production,us-east"    json:"tags,omitempty"`
+	VersionUUID uuid.UUID `binding:"required"              example:"550e8400-e29b-41d4-a716-446655440000" json:"version_uuid"`
+	PodCIDR     string    `binding:"required"              example:"10.244.0.0/16"                        json:"pod_cidr"`
+	ServiceCIDR string    `binding:"required"              example:"10.96.0.0/12"                         json:"service_cidr"`
+	PlanUUID    uuid.UUID `binding:"required"              example:"550e8400-e29b-41d4-a716-446655440000" json:"plan_uuid"`
 }
 
 // ClusterResponse represents a cluster in responses.
@@ -33,6 +35,8 @@ type CreateClusterRequest struct {
 type ClusterResponse struct {
 	UUID             uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"uuid"`
 	Name             string    `example:"my-cluster"                           json:"name"`
+	Description      string    `example:"My production cluster"                json:"description,omitempty"`
+	Tags             []string  `example:"production,us-east"                   json:"tags,omitempty"`
 	SeedClusterUUID  uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"seed_cluster_uuid"`
 	WorkspaceUUID    uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"workspace_uuid"`
 	VersionUUID      uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"version_uuid"`
@@ -43,6 +47,8 @@ type ClusterResponse struct {
 	Version          string    `example:"1.29.0"                               json:"version,omitempty"`
 	ClusterReady     bool      `example:"true"                                 json:"cluster_ready"`
 	HeadscaleCreated bool      `example:"true"                                 json:"headscale_created"`
+	ExternalAddress  string    `example:"cluster.seed1.us-east.infrado.cloud"  json:"external_address,omitempty"`
+	NetworkType      string    `example:"calico"                               json:"network_type,omitempty"`
 	CreatedAt        time.Time `example:"2024-01-15T10:30:00Z"                 json:"created_at"`
 	UpdatedAt        time.Time `example:"2024-01-15T10:30:00Z"                 json:"updated_at"`
 }
@@ -91,14 +97,15 @@ var (
 )
 
 type ClusterHandler struct {
-	clusterRepo             domain.ClusterRepository
-	clusterSvc              *service.ClusterService
-	clusterPlanRepo         domain.ClusterPlanRepository
-	userRepo                domain.UserRepository
-	headscaleSvc            *service.HeadscaleService
-	k0sTokenSvc             *service.K0sTokenService
-	headscaleDomainTemplate string
-	logger                  *zap.Logger
+	clusterRepo                   domain.ClusterRepository
+	clusterSvc                    *service.ClusterService
+	clusterPlanRepo               domain.ClusterPlanRepository
+	userRepo                      domain.UserRepository
+	headscaleSvc                  *service.HeadscaleService
+	k0sTokenSvc                   *service.K0sTokenService
+	headscaleDomainTemplate       string
+	workloadClusterDomainTemplate string
+	logger                        *zap.Logger
 }
 
 func NewClusterHandler(
@@ -109,17 +116,19 @@ func NewClusterHandler(
 	headscaleSvc *service.HeadscaleService,
 	k0sTokenSvc *service.K0sTokenService,
 	headscaleDomainTemplate string,
+	workloadClusterDomainTemplate string,
 	logger *zap.Logger,
 ) *ClusterHandler {
 	return &ClusterHandler{
-		clusterRepo:             clusterRepo,
-		clusterSvc:              clusterSvc,
-		clusterPlanRepo:         clusterPlanRepo,
-		userRepo:                userRepo,
-		headscaleSvc:            headscaleSvc,
-		k0sTokenSvc:             k0sTokenSvc,
-		headscaleDomainTemplate: headscaleDomainTemplate,
-		logger:                  logger,
+		clusterRepo:                   clusterRepo,
+		clusterSvc:                    clusterSvc,
+		clusterPlanRepo:               clusterPlanRepo,
+		userRepo:                      userRepo,
+		headscaleSvc:                  headscaleSvc,
+		k0sTokenSvc:                   k0sTokenSvc,
+		headscaleDomainTemplate:       headscaleDomainTemplate,
+		workloadClusterDomainTemplate: workloadClusterDomainTemplate,
+		logger:                        logger,
 	}
 }
 
@@ -212,7 +221,11 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 	clusters, err := h.clusterRepo.FindByWorkspaceUUID(
 		c.Request.Context(),
 		workspaceUUID,
-		domain.ClusterQueryOptions{PreloadPlan: true, PreloadClusterVersion: true})
+		domain.ClusterQueryOptions{
+			PreloadPlan:           true,
+			PreloadClusterVersion: true,
+			PreloadSeedCluster:    true,
+		})
 	if err != nil {
 		logger.Error("List clusters by workspace failed", zap.Error(err))
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
@@ -1031,6 +1044,8 @@ func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterR
 	response := ClusterResponse{
 		UUID:             cluster.UUID,
 		Name:             cluster.Name,
+		Description:      cluster.Description,
+		Tags:             cluster.Tags,
 		SeedClusterUUID:  cluster.SeedClusterUUID,
 		WorkspaceUUID:    cluster.WorkspaceUUID,
 		VersionUUID:      cluster.ClusterVersionUUID,
@@ -1041,6 +1056,7 @@ func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterR
 		UpdatedAt:        cluster.UpdatedAt,
 		ClusterReady:     clusterReady,
 		HeadscaleCreated: headscaleUserCreated,
+		NetworkType:      "calico", // Network provider is always calico as per cluster_component.go
 	}
 
 	if cluster.Plan != nil {
@@ -1050,6 +1066,9 @@ func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterR
 	if cluster.ClusterVersion != nil {
 		response.Version = cluster.ClusterVersion.Name
 	}
+
+	// Calculate external address using the domain model method
+	response.ExternalAddress = cluster.GetExternalAddress(h.workloadClusterDomainTemplate)
 
 	return response
 }
@@ -1110,6 +1129,8 @@ func (h *ClusterHandler) decodeCreateClusterRequest(c *gin.Context, workspaceUUI
 
 	return &domain.Cluster{
 		Name:               req.Name,
+		Description:        req.Description,
+		Tags:               req.Tags,
 		WorkspaceUUID:      workspaceUUID,
 		ClusterVersionUUID: req.VersionUUID,
 		PodCIDR:            podCIDRPrefix.String(),
