@@ -28,14 +28,16 @@ func (c *ingressTCPComponent) Compose(cluster *domain.Cluster, seedCluster *doma
 	externalAddress := cluster.GetExternalAddress(c.cfg.Kubernetes.Workload.DomainTemplate)
 	serviceName := cluster.GetNodePortServiceName()
 
-	apiIngress := c.buildAPIIngressRouteTCP(namespace, externalAddress, serviceName, cluster.APIPort)
+	apiIngress := c.buildAPIIngressRouteTCP(namespace, externalAddress, serviceName)
 
 	return []client.Object{apiIngress}, nil
 }
 
 // buildAPIIngressRouteTCP creates an IngressRouteTCP for the Kubernetes API server.
 // It uses TLS passthrough with SNI-based routing to route traffic to the cluster's API port.
-func (c *ingressTCPComponent) buildAPIIngressRouteTCP(namespace, externalAddress, serviceName string, apiPort int) client.Object {
+func (c *ingressTCPComponent) buildAPIIngressRouteTCP(namespace, externalAddress, serviceName string) client.Object {
+	const apiPortName = "api"
+
 	return &traefikv1alpha1.IngressRouteTCP{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: "traefik.io/v1alpha1",
@@ -53,7 +55,7 @@ func (c *ingressTCPComponent) buildAPIIngressRouteTCP(namespace, externalAddress
 					Services: []traefikv1alpha1.ServiceTCP{
 						{
 							Name:      serviceName,
-							Port:      intstr.FromInt(apiPort),
+							Port:      intstr.FromString(apiPortName),
 							Namespace: namespace,
 						},
 					},
