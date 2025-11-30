@@ -16,6 +16,7 @@ var (
 	ErrClusterPlanNotFound       = errors.New("cluster plan not found")
 	ErrRefreshTokenNotFound      = errors.New("refresh token not found")
 	ErrRefreshTokenExpired       = errors.New("refresh token expired")
+	ErrInvalidCredentials        = errors.New("invalid credentials")
 	ErrNoAvailablePorts          = errors.New("no ports available in range")
 	ErrUnknownPortType           = errors.New("unknown port type")
 	ErrInvalidPortRange          = errors.New("invalid port range")

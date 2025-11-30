@@ -86,7 +86,8 @@ func (h *PlanHandler) ListPlans(c *gin.Context) {
 	plans, err := h.planService.ListPlans(c.Request.Context(), limit, offset)
 	if err != nil {
 		logger.Error("List plans failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
 
 		return
 	}

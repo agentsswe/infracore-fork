@@ -101,7 +101,8 @@ func (h *RegionHandler) ListRegions(c *gin.Context) {
 	regions, err := h.regionService.ListRegions(c.Request.Context(), limit, offset, enabled)
 	if err != nil {
 		logger.Error("List regions failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
 
 		return
 	}

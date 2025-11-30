@@ -94,7 +94,8 @@ func (h *AuthHandler) SignUp(c *gin.Context) {
 	err = h.authService.SignUp(c.Request.Context(), req.Email, req.Password, req.FirstName, req.LastName)
 	if err != nil {
 		logger.Error("Signup failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
 
 		return
 	}
@@ -142,7 +143,8 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	accessToken, refreshToken, err := h.authService.Login(c.Request.Context(), req.Email, req.Password)
 	if err != nil {
 		logger.Warn("Login failed", zap.Error(err))
-		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: err.Error()})
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
 
 		return
 	}
@@ -194,7 +196,8 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 	accessToken, err := h.authService.RefreshToken(c.Request.Context(), req.RefreshToken)
 	if err != nil {
 		logger.Warn("Refresh token failed", zap.Error(err))
-		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: err.Error()})
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
 
 		return
 	}

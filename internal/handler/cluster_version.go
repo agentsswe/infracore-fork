@@ -74,7 +74,8 @@ func (h *ClusterVersionHandler) ListVersions(c *gin.Context) {
 	versions, err := h.versionService.ListVersions(c.Request.Context(), available)
 	if err != nil {
 		logger.Error("List cluster versions failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
 
 		return
 	}

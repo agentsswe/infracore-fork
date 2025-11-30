@@ -122,7 +122,7 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (string
 			zap.String("email", email),
 			zap.Error(err))
 
-		return "", "", err
+		return "", "", domain.ErrInvalidCredentials
 	}
 
 	err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password))
@@ -130,7 +130,7 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (string
 		s.logger.Warn("Login failed: invalid credentials",
 			zap.String("email", email))
 
-		return "", "", err
+		return "", "", domain.ErrInvalidCredentials
 	}
 
 	accessToken, err := s.generateAccessToken(user.UUID)

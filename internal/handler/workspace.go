@@ -66,7 +66,8 @@ func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 		h.logger.Error("Failed to load user UUID from context",
 			zap.String("request_id", requestID),
 			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
 
 		return
 	}
@@ -99,7 +100,8 @@ func (h *WorkspaceHandler) CreateWorkspace(c *gin.Context) {
 	workspace, err := h.workspaceService.CreateWorkspace(c.Request.Context(), userUUID, req.Name, req.Description)
 	if err != nil {
 		logger.Error("Create workspace failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
 
 		return
 	}
@@ -134,7 +136,8 @@ func (h *WorkspaceHandler) ListWorkspaces(c *gin.Context) {
 		h.logger.Error("Failed to load user UUID from context",
 			zap.String("request_id", requestID),
 			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
 
 		return
 	}
@@ -148,7 +151,8 @@ func (h *WorkspaceHandler) ListWorkspaces(c *gin.Context) {
 	workspaces, err := h.workspaceService.ListUserWorkspaces(c.Request.Context(), userUUID)
 	if err != nil {
 		logger.Error("List workspaces failed", zap.Error(err))
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: err.Error()})
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
 
 		return
 	}

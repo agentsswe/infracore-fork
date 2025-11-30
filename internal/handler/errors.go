@@ -2,15 +2,95 @@ package handler
 
 import (
 	"errors"
+	"net/http"
 	"reflect"
 	"strings"
 
 	"github.com/go-playground/validator/v10"
+
+	"github.com/infradohq/infracore/internal/domain"
 )
 
 type ValidationError struct {
 	Field   string `json:"field"`
 	Message string `json:"message"`
+}
+
+// APIError represents a sanitized error response with appropriate HTTP status code.
+type APIError struct {
+	Status  int
+	Message string
+}
+
+// Generic error message for unexpected errors.
+const internalServerErrorMessage = "an internal error occurred"
+
+// SanitizeError converts an internal error to a safe API error response.
+// It checks if the error matches any known domain errors and returns
+// the appropriate sanitized message. For unknown errors, it returns
+// a generic internal server error message to avoid leaking implementation details.
+func SanitizeError(err error) APIError {
+	if err == nil {
+		panic("SanitizeError called with nil error")
+	}
+
+	switch {
+	// Repository/domain errors
+	case errors.Is(err, domain.ErrUserNotFound):
+		return APIError{Status: http.StatusNotFound, Message: "user not found"}
+	case errors.Is(err, domain.ErrWorkspaceNotFound):
+		return APIError{Status: http.StatusNotFound, Message: "workspace not found"}
+	case errors.Is(err, domain.ErrForbidden):
+		return APIError{Status: http.StatusForbidden, Message: "forbidden"}
+	case errors.Is(err, domain.ErrRegionNotFound):
+		return APIError{Status: http.StatusNotFound, Message: "region not found"}
+	case errors.Is(err, domain.ErrRegionDisabled):
+		return APIError{Status: http.StatusBadRequest, Message: "region is disabled"}
+	case errors.Is(err, domain.ErrSeedClusterNotFound):
+		return APIError{Status: http.StatusNotFound, Message: "seed cluster not found"}
+	case errors.Is(err, domain.ErrClusterNotFound):
+		return APIError{Status: http.StatusNotFound, Message: "cluster not found"}
+	case errors.Is(err, domain.ErrClusterVersionNotFound):
+		return APIError{Status: http.StatusNotFound, Message: "cluster version not found"}
+	case errors.Is(err, domain.ErrClusterVersionUnavailable):
+		return APIError{Status: http.StatusBadRequest, Message: "cluster version is unavailable"}
+	case errors.Is(err, domain.ErrClusterPlanNotFound):
+		return APIError{Status: http.StatusNotFound, Message: "cluster plan not found"}
+	case errors.Is(err, domain.ErrRefreshTokenNotFound):
+		return APIError{Status: http.StatusUnauthorized, Message: "invalid refresh token"}
+	case errors.Is(err, domain.ErrRefreshTokenExpired):
+		return APIError{Status: http.StatusUnauthorized, Message: "refresh token expired"}
+	case errors.Is(err, domain.ErrInvalidCredentials):
+		return APIError{Status: http.StatusUnauthorized, Message: "invalid credentials"}
+	case errors.Is(err, domain.ErrNoAvailablePorts):
+		return APIError{Status: http.StatusServiceUnavailable, Message: "no available ports"}
+	case errors.Is(err, domain.ErrInvalidPodCIDR):
+		return APIError{Status: http.StatusBadRequest, Message: "invalid pod CIDR"}
+	case errors.Is(err, domain.ErrInvalidServiceCIDR):
+		return APIError{Status: http.StatusBadRequest, Message: "invalid service CIDR"}
+	case errors.Is(err, domain.ErrCIDRsOverlap):
+		return APIError{Status: http.StatusBadRequest, Message: "pod and service CIDRs must not overlap"}
+
+	// Placement errors
+	case errors.Is(err, domain.ErrInsufficientCapacity):
+		return APIError{Status: http.StatusServiceUnavailable, Message: "insufficient capacity"}
+	case errors.Is(err, domain.ErrNoActiveSeeds):
+		return APIError{Status: http.StatusServiceUnavailable, Message: "no active seeds available"}
+	case errors.Is(err, domain.ErrPlacementFailed):
+		return APIError{Status: http.StatusServiceUnavailable, Message: "placement failed"}
+	case errors.Is(err, domain.ErrReconciliationFailed):
+		return APIError{Status: http.StatusServiceUnavailable, Message: "reconciliation failed"}
+
+	// CAPI errors
+	case errors.Is(err, domain.ErrCAPIApplierNotConfigured):
+		return APIError{Status: http.StatusServiceUnavailable, Message: "service temporarily unavailable"}
+	case errors.Is(err, domain.ErrNoWorkloadResources):
+		return APIError{Status: http.StatusInternalServerError, Message: "failed to generate cluster resources"}
+
+	default:
+		// Return generic error for unknown errors to avoid leaking internal details
+		return APIError{Status: http.StatusInternalServerError, Message: internalServerErrorMessage}
+	}
 }
 
 func SanitizeValidationErrors(err error, obj any) []ValidationError {
