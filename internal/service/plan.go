@@ -33,4 +33,3 @@ func (s *PlanService) ListPlans(ctx context.Context, limit, offset int) ([]*doma
 
 	return plans, nil
 }
-
