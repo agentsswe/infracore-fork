@@ -35,8 +35,8 @@ type CreateClusterRequest struct {
 type ClusterResponse struct {
 	UUID             uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"uuid"`
 	Name             string    `example:"my-cluster"                           json:"name"`
-	Description      string    `example:"My production cluster"                json:"description,omitempty"`
-	Tags             []string  `example:"production,us-east"                   json:"tags,omitempty"`
+	Description      string    `example:"My production cluster"                json:"description"`
+	Tags             []string  `example:"production,us-east"                   json:"tags"`
 	SeedClusterUUID  uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"seed_cluster_uuid"`
 	WorkspaceUUID    uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"workspace_uuid"`
 	VersionUUID      uuid.UUID `example:"550e8400-e29b-41d4-a716-446655440000" json:"version_uuid"`
