@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -17,7 +18,13 @@ type Config struct {
 		AllowOrigins []string
 	}
 	DB struct {
-		DSN string
+		DSN      string
+		Host     string
+		Port     string
+		User     string
+		Password string
+		Database string
+		SSLMode  string
 	}
 	JWT struct {
 		Secret        string
@@ -77,6 +84,23 @@ func Load() (*Config, error) {
 	cfg.Kubernetes.Workload.Headscale.StorageSizeQty, err = resource.ParseQuantity(cfg.Kubernetes.Workload.Headscale.StorageSize)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse Headscale storage size: %w", err)
+	}
+
+	// If DSN is not set but individual DB fields are, construct DSN
+	if cfg.DB.DSN == "" && cfg.DB.Host != "" {
+		sslMode := cfg.DB.SSLMode
+		if sslMode == "" {
+			sslMode = "disable"
+		}
+
+		hostPort := net.JoinHostPort(cfg.DB.Host, cfg.DB.Port)
+		cfg.DB.DSN = fmt.Sprintf("postgres://%s:%s@%s/%s?sslmode=%s",
+			cfg.DB.User,
+			cfg.DB.Password,
+			hostPort,
+			cfg.DB.Database,
+			sslMode,
+		)
 	}
 
 	return &cfg, nil

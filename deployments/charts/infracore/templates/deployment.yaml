@@ -32,8 +32,49 @@ spec:
               containerPort: 8080
               protocol: TCP
           env:
-            - name: DB_DSN
-              value: "postgres://{{ .Values.postgresql.auth.username }}:{{ .Values.postgresql.auth.password }}@{{ include "infracore.fullname" . }}-postgresql:5432/{{ .Values.postgresql.auth.database }}?sslmode=disable"
+            {{- if .Values.postgresql.enabled }}
+            - name: DB_HOST
+              value: "{{ include "infracore.fullname" . }}-postgresql"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USER
+              value: {{ .Values.postgresql.auth.username | quote }}
+            - name: DB_DATABASE
+              value: {{ .Values.postgresql.auth.database | quote }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "infracore.fullname" . }}-db
+                  key: password
+            - name: DB_SSLMODE
+              value: "disable"
+            {{- else }}
+            {{/* Use external database with secret references */}}
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalDatabase.secretRefs.secretName }}
+                  key: {{ .Values.externalDatabase.secretRefs.hostKey }}
+            - name: DB_PORT
+              value: {{ .Values.externalDatabase.port | quote }}
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalDatabase.secretRefs.secretName }}
+                  key: {{ .Values.externalDatabase.secretRefs.userKey }}
+            - name: DB_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalDatabase.secretRefs.secretName }}
+                  key: {{ .Values.externalDatabase.secretRefs.databaseKey }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalDatabase.secretRefs.secretName }}
+                  key: {{ .Values.externalDatabase.secretRefs.passwordKey }}
+            - name: DB_SSLMODE
+              value: {{ .Values.externalDatabase.sslMode | quote }}
+            {{- end }}
           volumeMounts:
             - name: config
               mountPath: /config.yaml

@@ -53,6 +53,22 @@ postgresql:
       enabled: true
       size: 8Gi
 
+# External database configuration (used when postgresql.enabled is false)
+externalDatabase:
+  port: "5432"
+  sslMode: "disable"
+  
+  # Reference an existing secret with custom key mapping
+  # This allows you to use secrets from external-secrets or any other source
+  secretRefs:
+    secretName: ""  # Name of the secret containing all DB credentials
+    # Map each DB field to the corresponding key in your secret
+    # Example: for a secret with keys "endpoint", "username", "password", "database"
+    hostKey: "endpoint"
+    userKey: "username"
+    passwordKey: "password"
+    databaseKey: "database"
+
 config:
   server:
     addr: ":8080"
@@ -60,7 +76,14 @@ config:
     allowOrigins:
       - "*"
   db:
-    dsn: "postgres://user:pass@localhost:5432/infracore?sslmode=disable"
+    # Legacy DSN format - can be left empty if using separate fields below
+    dsn: ""
+    # Individual DB fields (preferred for Kubernetes deployments)
+    host: ""
+    port: ""
+    user: ""
+    database: ""
+    sslmode: ""
   jwt:
     secret: "your-secret-key"
     expiry: 24h
