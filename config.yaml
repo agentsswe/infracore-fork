@@ -31,11 +31,6 @@ kubernetes:
       apikey_manager_image: "ghcr.io/infradohq/headscale-operator/apikey-manager:v0.2.2"
       tls_store_name: "default"
       tls_store_namespace: "traefik"
-      # List of image pull secrets for Headscale
-      image_pull_secrets: []
-      # Example:
-      # image_pull_secrets:
-      #   - "my-registry-secret"
 cluster:
   # List of parent CIDR ranges that are allowed for cluster pod networks.
   # Cluster pod CIDRs must be within one of these ranges (can be exact match or subset).

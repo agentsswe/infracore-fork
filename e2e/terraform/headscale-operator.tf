@@ -173,18 +173,13 @@ resource "helm_release" "seed1_headscale_operator" {
 
   create_namespace = true
 
-  # Override image to use from Scaleway registry and add imagePullSecrets
+  # Override image to use from Scaleway registry
   values = [
     yamlencode({
       image = {
         repository = "${data.scaleway_registry_namespace.infracore.endpoint}/headscale-operator"
         tag        = var.headscale_operator_version
       }
-      imagePullSecrets = [
-        {
-          name = "scaleway-registry"
-        }
-      ]
     })
   ]
 

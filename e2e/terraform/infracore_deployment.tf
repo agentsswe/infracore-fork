@@ -28,10 +28,6 @@ resource "helm_release" "infracore" {
       value = "Always"
     },
     {
-      name  = "imagePullSecrets[0].name"
-      value = "scaleway-registry"
-    },
-    {
       name  = "postgresql.auth.username"
       value = var.postgres_user
     },

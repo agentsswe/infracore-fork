@@ -42,11 +42,10 @@ type Config struct {
 				// DomainTemplate renders the Headscale VPN hostname.
 				// Use two `%s` placeholders: first for seed cluster slug, second for region slug.
 				// Example: "vpn.%s.seed.%s.infrado.cloud"
-				DomainTemplate     string   `mapstructure:"domain_suffix"`
-				APIKeyManagerImage string   `mapstructure:"apikey_manager_image"`
-				TLSStoreName       string   `mapstructure:"tls_store_name"`
-				TLSStoreNamespace  string   `mapstructure:"tls_store_namespace"`
-				ImagePullSecrets   []string `mapstructure:"image_pull_secrets"`
+				DomainTemplate     string `mapstructure:"domain_suffix"`
+				APIKeyManagerImage string `mapstructure:"apikey_manager_image"`
+				TLSStoreName       string `mapstructure:"tls_store_name"`
+				TLSStoreNamespace  string `mapstructure:"tls_store_namespace"`
 			}
 		}
 	}

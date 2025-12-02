@@ -17,19 +17,12 @@ import (
 type headscaleComponent struct {
 	cfg           *config.Config
 	runtimeClient kubernetes.Interface
-	secretCopier  ComponentComposer
 }
 
 func newHeadscaleComponent(cfg *config.Config, runtimeClient kubernetes.Interface) ComponentComposer {
-	var secretCopier ComponentComposer
-	if len(cfg.Kubernetes.Workload.Headscale.ImagePullSecrets) > 0 {
-		secretCopier = newSecretCopierComponent(runtimeClient, cfg.Kubernetes.Workload.Headscale.ImagePullSecrets)
-	}
-
 	return &headscaleComponent{
 		cfg:           cfg,
 		runtimeClient: runtimeClient,
-		secretCopier:  secretCopier,
 	}
 }
 
@@ -42,18 +35,6 @@ func (c *headscaleComponent) Compose(cluster *domain.Cluster, seedCluster *domai
 	ingress := c.buildIngress(namespace, headscaleHost)
 
 	objs := []client.Object{headscale, user, ingress}
-
-	// Use secret copier component to fetch and copy secrets if configured
-	if c.secretCopier != nil {
-		secretCopies, err := c.secretCopier.Compose(cluster, seedCluster)
-		if err != nil {
-			return nil, err
-		}
-
-		if len(secretCopies) > 0 {
-			objs = append(objs, secretCopies...)
-		}
-	}
 
 	return objs, nil
 }
@@ -87,7 +68,6 @@ func (c *headscaleComponent) buildHeadscale(namespace, host string) client.Objec
 				AutoManage:   ptr.To(true),
 				ManagerImage: c.cfg.Kubernetes.Workload.Headscale.APIKeyManagerImage,
 			},
-			ImagePullSecrets: c.cfg.Kubernetes.Workload.Headscale.ImagePullSecrets,
 		},
 	}
 }
