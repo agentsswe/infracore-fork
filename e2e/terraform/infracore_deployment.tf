@@ -45,9 +45,10 @@ resource "helm_release" "infracore" {
     }
   ]
 
-  # Wait for PostgreSQL and image to be ready
   depends_on = [
-    null_resource.create_registry_secret
+    kubernetes_namespace.infracore,
+    data.scaleway_registry_namespace.infracore,
+    null_resource.save_infracore_kubeconfig
   ]
 
   timeout = 600
