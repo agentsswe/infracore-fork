@@ -1,7 +1,7 @@
 apiVersion: v2
 name: infracore
 description: A Helm chart for the infracore project
-version: 0.2.0
+version: 0.2.1
 appVersion: "latest"
 type: application
 dependencies:

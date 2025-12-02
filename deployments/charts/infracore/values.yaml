@@ -42,6 +42,17 @@ tolerations: []
 
 affinity: {}
 
+# Extra environment variables to add to the deployment
+# Can be used to inject additional config from secrets or configmaps
+extraEnv: []
+  # - name: JWT_SECRET
+  #   valueFrom:
+  #     secretKeyRef:
+  #       name: my-jwt-secret
+  #       key: jwt-secret
+  # - name: CUSTOM_VAR
+  #   value: "custom-value"
+
 postgresql:
   enabled: true
   auth:
