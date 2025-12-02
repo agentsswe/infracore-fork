@@ -6,6 +6,6 @@ appVersion: "latest"
 type: application
 dependencies:
   - name: postgresql
-    version: 18.1.4
+    version: 18.1.13
     repository: "https://charts.bitnami.com/bitnami"
     condition: postgresql.enabled
