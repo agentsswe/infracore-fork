@@ -10,6 +10,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
+  SW_REGISTRY: rg.pl-waw.scw.cloud/infrado
 
 jobs:
   publish-helm:
@@ -37,13 +38,21 @@ jobs:
         if: steps.check-version.outputs.version_changed == 'true'
         uses: azure/setup-helm@v4
 
-      - name: Log in to Container Registry
+      - name: Log in to GitHub Container Registry
         if: steps.check-version.outputs.version_changed == 'true'
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Scaleway Container Registry
+        if: steps.check-version.outputs.version_changed == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.SW_REGISTRY }}
+          username: nologin
+          password: ${{ secrets.SCALEWAY_SECRET_KEY }}
 
       - name: Update Helm chart dependencies
         if: steps.check-version.outputs.version_changed == 'true'
@@ -64,7 +73,13 @@ jobs:
           helm package deployments/charts/infracore --version "$VERSION" --app-version "$APP_VERSION"
 
           CHART_PACKAGE="infracore-${VERSION}.tgz"
-          CHART_REGISTRY="${{ env.REGISTRY }}/${{ github.repository }}/charts"
+          
+          # Push to GitHub Container Registry
+          GITHUB_CHART_REGISTRY="${{ env.REGISTRY }}/${{ github.repository }}/charts"
+          echo "Pushing chart package: $CHART_PACKAGE to $GITHUB_CHART_REGISTRY"
+          helm push "$CHART_PACKAGE" "oci://$GITHUB_CHART_REGISTRY"
 
-          echo "Pushing chart package: $CHART_PACKAGE to $CHART_REGISTRY"
-          helm push "$CHART_PACKAGE" "oci://$CHART_REGISTRY"
+          # Push to Scaleway Container Registry
+          SW_CHART_REGISTRY="${{ env.SW_REGISTRY }}/charts"
+          echo "Pushing chart package: $CHART_PACKAGE to $SW_CHART_REGISTRY"
+          helm push "$CHART_PACKAGE" "oci://$SW_CHART_REGISTRY"
