@@ -5,7 +5,15 @@ cors:
     - "http://localhost:3001"
     - "http://localhost:3000"
 db:
-  dsn: "postgres://user:pass@localhost:5432/infracore?sslmode=disable"
+  # Full DSN connection string (overrides individual fields if set)
+  dsn: ""
+  # Individual DB fields (preferred for Kubernetes deployments)
+  host: ""
+  port: ""
+  user: ""
+  password: ""
+  database: ""
+  sslmode: ""
 jwt:
   secret: "your-secret-key"
   expiry: 24h
