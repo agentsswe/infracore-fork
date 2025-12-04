@@ -76,12 +76,6 @@ func (c *Cluster) GetExternalAddress(domainTemplate string, seedCluster *SeedClu
 	return fmt.Sprintf("%s.%s", namespace, domain)
 }
 
-// GetNodePortServiceName returns the name of the NodePort service created by k0smotron
-// for the cluster's control plane.
-func (c *Cluster) GetNodePortServiceName() string {
-	return "kmc-" + c.Name + "-nodeport"
-}
-
 // ClusterQueryOptions defines optional flags for cluster lookups.
 type ClusterQueryOptions struct {
 	IncludeDeleted        bool

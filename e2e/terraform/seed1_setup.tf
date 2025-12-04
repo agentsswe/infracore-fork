@@ -136,18 +136,22 @@ resource "helm_release" "seed1_traefik" {
   depends_on = [null_resource.wait_for_seed1]
 }
 
-# Create Cloudflare A record for *.cluster.seed1.us-east-1.infrado.cloud pointing to Traefik LoadBalancer IP
+# Create Cloudflare A records for *.cluster.seed1.us-east-1.infrado.cloud pointing to each worker node
+# Multiple A records with the same name will create a DNS round-robin
+# Using the public_ip directly from the pool's nodes attribute
 resource "cloudflare_dns_record" "cluster_wildcard" {
+  count = var.seed1_node_count
+
   zone_id = var.cloudflare_zone_id
   name    = "*.cluster.seed1.seed.us-east-1.infrado.cloud"
   type    = "A"
-  content = data.kubernetes_service.seed1_traefik.status[0].load_balancer[0].ingress[0].ip
+  content = scaleway_k8s_pool.seed1_pool.nodes[count.index].public_ip
   ttl     = 60
   proxied = false
-  comment = "Traefik LoadBalancer IP"
+  comment = "Node ${count.index + 1} IP"
 
   depends_on = [
-    helm_release.seed1_traefik
+    scaleway_k8s_pool.seed1_pool
   ]
 }
 

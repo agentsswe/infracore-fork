@@ -40,9 +40,7 @@ type Config struct {
 			// Use two `%s` placeholders: first for seed cluster slug, second for region slug.
 			// Example: "cluster.%s.seed.%s.infrado.cloud"
 			DomainTemplate string `mapstructure:"domain_suffix"`
-			// APIEntryPoint is the Traefik entry point name for cluster API traffic.
-			APIEntryPoint string `mapstructure:"api_entry_point"`
-			Headscale     struct {
+			Headscale      struct {
 				Version        string            `mapstructure:"version"`
 				StorageSize    string            `mapstructure:"storage_size"`
 				StorageSizeQty resource.Quantity // Parsed from StorageSize
