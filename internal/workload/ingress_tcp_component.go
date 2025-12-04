@@ -25,7 +25,7 @@ func newIngressTCPComponent(cfg *config.Config) ComponentComposer {
 
 func (c *ingressTCPComponent) Compose(cluster *domain.Cluster, seedCluster *domain.SeedCluster) ([]client.Object, error) {
 	namespace := cluster.GetNamespace()
-	externalAddress := cluster.GetExternalAddress(c.cfg.Kubernetes.Workload.DomainTemplate)
+	externalAddress := cluster.GetExternalAddress(c.cfg.Kubernetes.Workload.DomainTemplate, seedCluster)
 	serviceName := cluster.GetNodePortServiceName()
 
 	apiIngress := c.buildAPIIngressRouteTCP(namespace, externalAddress, serviceName)

@@ -1230,7 +1230,7 @@ func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterR
 	}
 
 	// Calculate external address using the domain model method
-	response.ExternalAddress = cluster.GetExternalAddress(h.workloadClusterDomainTemplate)
+	response.ExternalAddress = cluster.GetExternalAddress(h.workloadClusterDomainTemplate, cluster.SeedCluster)
 
 	return response
 }

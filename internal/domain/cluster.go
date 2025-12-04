@@ -65,13 +65,13 @@ func (c *Cluster) GetNamespace() string {
 // Returns empty string if seed cluster or region is not loaded.
 // The domainTemplate should have two %s placeholders: first for seed slug, second for region slug.
 // Example template: "cluster.%s.seed.%s.infrado.cloud".
-func (c *Cluster) GetExternalAddress(domainTemplate string) string {
-	if c.SeedCluster == nil || c.SeedCluster.Region == nil {
+func (c *Cluster) GetExternalAddress(domainTemplate string, seedCluster *SeedCluster) string {
+	if seedCluster == nil || seedCluster.Region == nil {
 		return ""
 	}
 
 	namespace := c.GetNamespace()
-	domain := fmt.Sprintf(domainTemplate, c.SeedCluster.Slug, c.SeedCluster.Region.Slug)
+	domain := fmt.Sprintf(domainTemplate, seedCluster.Slug, seedCluster.Region.Slug)
 
 	return fmt.Sprintf("%s.%s", namespace, domain)
 }
@@ -79,7 +79,7 @@ func (c *Cluster) GetExternalAddress(domainTemplate string) string {
 // GetNodePortServiceName returns the name of the NodePort service created by k0smotron
 // for the cluster's control plane.
 func (c *Cluster) GetNodePortServiceName() string {
-	return c.Name + "-nodeport"
+	return "kmc-" + c.Name + "-nodeport"
 }
 
 // ClusterQueryOptions defines optional flags for cluster lookups.

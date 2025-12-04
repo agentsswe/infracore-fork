@@ -28,7 +28,7 @@ func (c *clusterComponent) Compose(cluster *domain.Cluster, seedCluster *domain.
 	replicas := cluster.Plan.Replicas
 	version := cluster.ClusterVersion.Name
 
-	externalAddress := cluster.GetExternalAddress(c.cfg.Kubernetes.Workload.DomainTemplate)
+	externalAddress := cluster.GetExternalAddress(c.cfg.Kubernetes.Workload.DomainTemplate, seedCluster)
 
 	remote := c.buildRemoteCluster(cluster.Name, namespace)
 	controlPlane := c.buildControlPlane(cluster.Name, namespace, replicas, version, externalAddress, cluster.APIPort, cluster.KonnectivityPort)
