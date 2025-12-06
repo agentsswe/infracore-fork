@@ -87,6 +87,24 @@ type ListJoinTokensResponse struct {
 	Tokens []JoinTokenInfo `json:"tokens"`
 }
 
+// HeadscaleNodeResponse represents a Headscale node in responses.
+// @Description Headscale node information.
+type HeadscaleNodeResponse struct {
+	ID          uint64     `example:"1"                            json:"id"`
+	Name        string     `example:"node-1"                       json:"name"`
+	IPAddresses []string   `example:"100.64.0.1,fd7a:115c:a1e0::1" json:"ip_addresses"`
+	Online      bool       `example:"true"                         json:"online"`
+	LastSeen    *time.Time `example:"2024-01-15T10:30:00Z"         json:"last_seen,omitempty"`
+	Expiry      *time.Time `example:"2025-01-15T10:30:00Z"         json:"expiry,omitempty"`
+	CreatedAt   *time.Time `example:"2024-01-15T10:30:00Z"         json:"created_at,omitempty"`
+}
+
+// ListHeadscaleNodesResponse represents the list of Headscale nodes response.
+// @Description List of Headscale nodes.
+type ListHeadscaleNodesResponse struct {
+	Nodes []HeadscaleNodeResponse `json:"nodes"`
+}
+
 var (
 	errTokenNotFound        = errors.New("token not found")
 	errTokenNotReady        = errors.New("token not ready")
@@ -1151,6 +1169,155 @@ func (h *ClusterHandler) DownloadKubeconfig(c *gin.Context) {
 	filename := cluster.Name + "-kubeconfig.yaml"
 	c.Header("Content-Disposition", "attachment; filename="+filename)
 	c.Data(http.StatusOK, "application/x-yaml", kubeconfig)
+}
+
+// ListNetworkNodes godoc
+// @Summary      List network nodes in a cluster
+// @Description  Returns all Headscale network nodes belonging to the specified cluster
+// @Tags         Clusters
+// @Produce      json
+// @Param        workspace_uuid  path      string  true  "Workspace UUID"
+// @Param        uuid            path      string  true  "Cluster UUID"
+// @Success      200             {object}  ListHeadscaleNodesResponse
+// @Failure      400             {object}  ErrorResponse
+// @Failure      401             {object}  ErrorResponse
+// @Failure      403             {object}  ErrorResponse
+// @Failure      404             {object}  ErrorResponse
+// @Failure      500             {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /workspaces/{workspace_uuid}/clusters/{uuid}/network/nodes [get]
+func (h *ClusterHandler) ListNetworkNodes(c *gin.Context) {
+	requestID := c.GetString("request_id")
+	logger := h.logger.With(zap.String("request_id", requestID))
+
+	region, err := getRegionFromContext(c)
+	if err != nil {
+		logger.Error("Failed to load region from context", zap.Error(err))
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	logger = logger.With(zap.String("region_uuid", region.UUID.String()))
+
+	clusterUUID, err := getUUIDParam(c, "uuid")
+	if err != nil {
+		h.handleUUIDParamError(c, logger, err, "uuid")
+
+		return
+	}
+
+	logger.Debug("Processing list cluster nodes request",
+		zap.String("uuid", clusterUUID.String()))
+
+	userUUID, err := getUserUUIDFromContext(c)
+	if err != nil {
+		logger.Error("Failed to load user UUID from context", zap.Error(err))
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	workspaceUUID, err := getUUIDParam(c, "workspace_uuid")
+	if err != nil {
+		h.handleUUIDParamError(c, logger, err, "workspace_uuid")
+
+		return
+	}
+
+	membershipErr := h.userRepo.EnsureWorkspaceMembership(c.Request.Context(), userUUID, workspaceUUID)
+	if membershipErr != nil {
+		if errors.Is(membershipErr, domain.ErrForbidden) {
+			logger.Warn("User does not have access to cluster",
+				zap.String("user_uuid", userUUID.String()),
+				zap.String("cluster_uuid", clusterUUID.String()))
+			c.JSON(http.StatusForbidden, ErrorResponse{Error: "forbidden"})
+
+			return
+		}
+
+		logger.Error("Failed to check user cluster access", zap.Error(membershipErr))
+		apiErr := SanitizeError(membershipErr)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	cluster, err := h.clusterRepo.FindByUUID(c.Request.Context(), clusterUUID)
+	if err != nil {
+		if errors.Is(err, domain.ErrClusterNotFound) {
+			logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
+			c.JSON(http.StatusNotFound, ErrorResponse{Error: "cluster not found"})
+
+			return
+		}
+
+		logger.Error("Failed to find cluster", zap.Error(err))
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	// Verify cluster belongs to the workspace
+	if cluster.WorkspaceUUID != workspaceUUID {
+		logger.Warn("Cluster does not belong to workspace",
+			zap.String("cluster_uuid", clusterUUID.String()),
+			zap.String("workspace_uuid", workspaceUUID.String()))
+		c.JSON(http.StatusNotFound, ErrorResponse{Error: "cluster not found"})
+
+		return
+	}
+
+	// List nodes from Headscale
+	nodes, err := h.headscaleSvc.ListNodes(c.Request.Context(), cluster)
+	if err != nil {
+		logger.Error("Failed to list nodes from Headscale",
+			zap.String("cluster_uuid", clusterUUID.String()),
+			zap.Error(err))
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to list nodes"})
+
+		return
+	}
+
+	// Convert to response format
+	response := ListHeadscaleNodesResponse{
+		Nodes: make([]HeadscaleNodeResponse, 0, len(nodes)),
+	}
+
+	for _, node := range nodes {
+		nodeResp := HeadscaleNodeResponse{
+			ID:          node.GetId(),
+			Name:        node.GetName(),
+			IPAddresses: node.GetIpAddresses(),
+			Online:      node.GetOnline(),
+		}
+
+		if node.GetLastSeen() != nil {
+			lastSeen := node.GetLastSeen().AsTime()
+			nodeResp.LastSeen = &lastSeen
+		}
+
+		if node.GetExpiry() != nil {
+			expiry := node.GetExpiry().AsTime()
+			nodeResp.Expiry = &expiry
+		}
+
+		if node.GetCreatedAt() != nil {
+			createdAt := node.GetCreatedAt().AsTime()
+			nodeResp.CreatedAt = &createdAt
+		}
+
+		response.Nodes = append(response.Nodes, nodeResp)
+	}
+
+	logger.Debug("Successfully listed cluster nodes",
+		zap.String("cluster_uuid", clusterUUID.String()),
+		zap.Int("count", len(response.Nodes)))
+
+	c.JSON(http.StatusOK, response)
 }
 
 func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster) ClusterResponse {

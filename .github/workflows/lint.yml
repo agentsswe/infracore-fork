@@ -96,9 +96,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-go-
 
-      - name: Install swag
-        run: go install github.com/swaggo/swag/cmd/swag@latest
-
       - name: Validate swagger docs
         run: |
           make swagger

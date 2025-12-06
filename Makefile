@@ -30,6 +30,7 @@ lint: lintdeps ## to lint the files
 
 swagger: ## Generate swagger documentation
 	@echo ">> generating swagger documentation"
+	@go install github.com/swaggo/swag/cmd/swag@latest
 	@swag init -g internal/handler/doc.go -o docs --parseDependency --parseInternal
 
 build: ## Build the binary file

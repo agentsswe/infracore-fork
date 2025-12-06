@@ -159,6 +159,35 @@ definitions:
         example: 1
         type: integer
     type: object
+  internal_handler.HeadscaleNodeResponse:
+    description: Headscale node information.
+    properties:
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      expiry:
+        example: "2025-01-15T10:30:00Z"
+        type: string
+      id:
+        example: 1
+        type: integer
+      ip_addresses:
+        example:
+        - 100.64.0.1
+        - fd7a:115c:a1e0::1
+        items:
+          type: string
+        type: array
+      last_seen:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      name:
+        example: node-1
+        type: string
+      online:
+        example: true
+        type: boolean
+    type: object
   internal_handler.JoinTokenInfo:
     description: Join token information.
     properties:
@@ -186,6 +215,14 @@ definitions:
       clusters:
         items:
           $ref: '#/definitions/internal_handler.ClusterResponse'
+        type: array
+    type: object
+  internal_handler.ListHeadscaleNodesResponse:
+    description: List of Headscale nodes.
+    properties:
+      nodes:
+        items:
+          $ref: '#/definitions/internal_handler.HeadscaleNodeResponse'
         type: array
     type: object
   internal_handler.ListJoinTokensResponse:
@@ -1091,6 +1128,53 @@ paths:
       security:
       - BearerAuth: []
       summary: Download cluster kubeconfig
+      tags:
+      - Clusters
+  /workspaces/{workspace_uuid}/clusters/{uuid}/network/nodes:
+    get:
+      description: Returns all Headscale network nodes belonging to the specified
+        cluster
+      parameters:
+      - description: Workspace UUID
+        in: path
+        name: workspace_uuid
+        required: true
+        type: string
+      - description: Cluster UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.ListHeadscaleNodesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List network nodes in a cluster
       tags:
       - Clusters
 securityDefinitions:
