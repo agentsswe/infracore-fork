@@ -225,7 +225,7 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 
 	response := make([]ClusterResponse, 0, len(clusters))
 	for _, cluster := range clusters {
-		response = append(response, h.formatClusterResponse(cluster, false, false))
+		response = append(response, h.formatClusterResponse(cluster))
 	}
 
 	c.JSON(http.StatusOK, ListClustersResponse{Clusters: response})
@@ -349,7 +349,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 		zap.String("plan_uuid", createdCluster.PlanUUID.String()),
 		zap.String("user_uuid", userUUID.String()))
 
-	c.JSON(http.StatusCreated, h.formatClusterResponse(createdCluster, false, false))
+	c.JSON(http.StatusCreated, h.formatClusterResponse(createdCluster))
 }
 
 // GetCluster godoc
@@ -457,7 +457,20 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 			zap.Error(err))
 	}
 
-	c.JSON(http.StatusOK, h.formatClusterResponse(cluster, clusterReady, headscaleUserCreated))
+	// Persist status to database if changed
+	if clusterReady != cluster.ClusterReady || headscaleUserCreated != cluster.HeadscaleCreated {
+		cluster.ClusterReady = clusterReady
+		cluster.HeadscaleCreated = headscaleUserCreated
+
+		updateErr := h.clusterRepo.UpdateStatus(c.Request.Context(), cluster)
+		if updateErr != nil {
+			logger.Warn("Failed to persist cluster status",
+				zap.String("cluster_uuid", cluster.UUID.String()),
+				zap.Error(updateErr))
+		}
+	}
+
+	c.JSON(http.StatusOK, h.formatClusterResponse(cluster))
 }
 
 // DeleteCluster godoc
@@ -1170,7 +1183,7 @@ func (h *ClusterHandler) DownloadKubeconfig(c *gin.Context) {
 	c.Data(http.StatusOK, "application/x-yaml", kubeconfig)
 }
 
-func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterReady bool, headscaleUserCreated bool) ClusterResponse {
+func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster) ClusterResponse {
 	response := ClusterResponse{
 		UUID:             cluster.UUID,
 		Name:             cluster.Name,
@@ -1184,8 +1197,8 @@ func (h *ClusterHandler) formatClusterResponse(cluster *domain.Cluster, clusterR
 		PlanUUID:         cluster.PlanUUID,
 		CreatedAt:        cluster.CreatedAt,
 		UpdatedAt:        cluster.UpdatedAt,
-		ClusterReady:     clusterReady,
-		HeadscaleCreated: headscaleUserCreated,
+		ClusterReady:     cluster.ClusterReady,
+		HeadscaleCreated: cluster.HeadscaleCreated,
 		NetworkType:      "calico", // Network provider is always calico as per cluster_component.go
 	}
 

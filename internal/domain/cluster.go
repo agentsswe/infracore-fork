@@ -36,6 +36,8 @@ type Cluster struct {
 	Plan               *ClusterPlan    `bun:"rel:belongs-to,join:plan_uuid=uuid"`
 	APIPort            int             `bun:"api_port,notnull,type:int"`
 	KonnectivityPort   int             `bun:"konnectivity_port,notnull,type:int"`
+	ClusterReady       bool            `bun:"cluster_ready,notnull,default:false"`
+	HeadscaleCreated   bool            `bun:"headscale_created,notnull,default:false"`
 	CreatedAt          time.Time       `bun:"created_at,notnull,default:now()"`
 	UpdatedAt          time.Time       `bun:"updated_at,notnull,default:now()"`
 	DeletedAt          *time.Time      `bun:"deleted_at,nullzero"`
@@ -91,6 +93,7 @@ type ClusterRepository interface {
 	FindBySeedClusterUUID(ctx context.Context, seedClusterUUID uuid.UUID, includeDeleted bool) ([]*Cluster, error)
 	FindWorkspaceUUID(ctx context.Context, clusterUUID uuid.UUID) (uuid.UUID, error)
 	Update(ctx context.Context, cluster *Cluster) error
+	UpdateStatus(ctx context.Context, cluster *Cluster) error
 	Delete(ctx context.Context, uuid uuid.UUID) error
 	List(ctx context.Context, limit, offset int, includeDeleted bool) ([]*Cluster, error)
 }

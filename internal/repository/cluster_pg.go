@@ -316,3 +316,43 @@ func (r *clusterRepo) List(ctx context.Context, limit, offset int, includeDelete
 
 	return clusters, nil
 }
+
+func (r *clusterRepo) UpdateStatus(ctx context.Context, cluster *domain.Cluster) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	r.logger.Debug("Updating cluster status",
+		zap.String("uuid", cluster.UUID.String()),
+		zap.Bool("cluster_ready", cluster.ClusterReady),
+		zap.Bool("headscale_created", cluster.HeadscaleCreated))
+
+	res, err := r.db.NewUpdate().
+		Model((*domain.Cluster)(nil)).
+		Set("cluster_ready = ?", cluster.ClusterReady).
+		Set("headscale_created = ?", cluster.HeadscaleCreated).
+		Set("updated_at = ?", time.Now()).
+		Where("uuid = ?", cluster.UUID).
+		Where("deleted_at IS NULL").
+		Exec(ctx)
+	if err != nil {
+		r.logger.Error("Failed to update cluster status",
+			zap.String("uuid", cluster.UUID.String()),
+			zap.Error(err))
+
+		return err
+	}
+
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		r.logger.Warn("Cluster not found for status update",
+			zap.String("uuid", cluster.UUID.String()))
+
+		return domain.ErrClusterNotFound
+	}
+
+	r.logger.Debug("Cluster status updated successfully",
+		zap.String("uuid", cluster.UUID.String()),
+		zap.Bool("cluster_ready", cluster.ClusterReady),
+		zap.Bool("headscale_created", cluster.HeadscaleCreated))
+
+	return nil
+}
