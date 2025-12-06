@@ -108,7 +108,7 @@ func (c *headscaleComponent) buildIngress(namespace, host string) client.Object 
 			EntryPoints: []string{"websecure"},
 			Routes: []traefikv1alpha1.Route{
 				{
-					Match: fmt.Sprintf("Host(`%s`) && HeadersRegexp(`Content-Type`, `^application/grpc`)", host),
+					Match: fmt.Sprintf("Host(`%s`) && PathPrefix(`/headscale.v1.HeadscaleService/`)", host),
 					Kind:  "Rule",
 					Services: []traefikv1alpha1.Service{
 						{

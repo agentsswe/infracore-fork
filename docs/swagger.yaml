@@ -165,9 +165,6 @@ definitions:
       created_at:
         example: "2024-01-15T10:30:00Z"
         type: string
-      expiry:
-        example: "2025-01-15T10:30:00Z"
-        type: string
       id:
         example: 1
         type: integer

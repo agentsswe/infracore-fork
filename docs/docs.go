@@ -1363,10 +1363,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "2024-01-15T10:30:00Z"
                 },
-                "expiry": {
-                    "type": "string",
-                    "example": "2025-01-15T10:30:00Z"
-                },
                 "id": {
                     "type": "integer",
                     "example": 1

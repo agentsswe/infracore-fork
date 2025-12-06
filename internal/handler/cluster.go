@@ -95,7 +95,6 @@ type HeadscaleNodeResponse struct {
 	IPAddresses []string   `example:"100.64.0.1,fd7a:115c:a1e0::1" json:"ip_addresses"`
 	Online      bool       `example:"true"                         json:"online"`
 	LastSeen    *time.Time `example:"2024-01-15T10:30:00Z"         json:"last_seen,omitempty"`
-	Expiry      *time.Time `example:"2025-01-15T10:30:00Z"         json:"expiry,omitempty"`
 	CreatedAt   *time.Time `example:"2024-01-15T10:30:00Z"         json:"created_at,omitempty"`
 }
 
@@ -1298,11 +1297,6 @@ func (h *ClusterHandler) ListNetworkNodes(c *gin.Context) {
 		if node.GetLastSeen() != nil {
 			lastSeen := node.GetLastSeen().AsTime()
 			nodeResp.LastSeen = &lastSeen
-		}
-
-		if node.GetExpiry() != nil {
-			expiry := node.GetExpiry().AsTime()
-			nodeResp.Expiry = &expiry
 		}
 
 		if node.GetCreatedAt() != nil {
