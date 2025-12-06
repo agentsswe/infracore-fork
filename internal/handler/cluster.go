@@ -171,23 +171,7 @@ func (h *ClusterHandler) ListClusters(c *gin.Context) {
 	// Workspace UUID comes from URL param
 	workspaceUUID, err := getUUIDParam(c, "workspace_uuid")
 	if err != nil {
-		var paramErr *ParamError
-		if errors.As(err, &paramErr) {
-			switch {
-			case errors.Is(paramErr.Err, errParamMissing):
-				logger.Warn("Missing workspace UUID in path")
-				c.JSON(http.StatusBadRequest, ErrorResponse{Error: "workspace_uuid required in path"})
-			case errors.Is(paramErr.Err, errParamInvalid):
-				logger.Warn("Invalid workspace UUID", zap.String("uuid", paramErr.Value))
-				c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid workspace uuid"})
-			default:
-				logger.Error("Failed to resolve workspace UUID", zap.Error(err))
-				c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid workspace uuid"})
-			}
-		} else {
-			logger.Error("Failed to resolve workspace UUID", zap.Error(err))
-			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid workspace uuid"})
-		}
+		h.handleUUIDParamError(c, logger, err, "workspace_uuid")
 
 		return
 	}
@@ -269,23 +253,7 @@ func (h *ClusterHandler) CreateCluster(c *gin.Context) {
 
 	workspaceUUID, err := getUUIDParam(c, "workspace_uuid")
 	if err != nil {
-		var paramErr *ParamError
-		if errors.As(err, &paramErr) {
-			switch {
-			case errors.Is(paramErr.Err, errParamMissing):
-				logger.Warn("Missing workspace UUID in path")
-				c.JSON(http.StatusBadRequest, ErrorResponse{Error: "workspace_uuid required in path"})
-			case errors.Is(paramErr.Err, errParamInvalid):
-				logger.Warn("Invalid workspace UUID", zap.String("uuid", paramErr.Value))
-				c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid workspace uuid"})
-			default:
-				logger.Error("Failed to resolve workspace UUID", zap.Error(err))
-				c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid workspace uuid"})
-			}
-		} else {
-			logger.Error("Failed to resolve workspace UUID", zap.Error(err))
-			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid workspace uuid"})
-		}
+		h.handleUUIDParamError(c, logger, err, "workspace_uuid")
 
 		return
 	}
