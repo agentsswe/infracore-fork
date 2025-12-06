@@ -106,7 +106,7 @@ func main() {
 	portAllocator := service.NewSeedPortAllocator(seedClusterPortRepo, clusterRepo, logger)
 
 	// Initialize Headscale service
-	headscaleService, err := service.NewHeadscaleService(k8sClientBuilder, logger)
+	headscaleService, err := service.NewHeadscaleService(cfg, k8sClientBuilder, logger)
 	if err != nil {
 		logger.Fatal("Failed to initialize Headscale service", zap.Error(err))
 	}

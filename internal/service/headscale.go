@@ -2,16 +2,18 @@ package service
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"time"
 
 	headscalev1beta1 "github.com/infradohq/headscale-operator/api/v1beta1"
+	"github.com/infradohq/infracore/internal/config"
 	"github.com/infradohq/infracore/internal/domain"
 	hsv1 "github.com/juanfont/headscale/gen/go/headscale/v1"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/metadata"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -33,13 +35,14 @@ var ErrHeadscaleKeyNotReady = errors.New("headscale preauth key not ready")
 // HeadscaleService handles Headscale user and preauth key lifecycle operations via Kubernetes CRDs.
 // Each cluster gets its own Headscale resources in its own namespace (cluster.UUID.String()).
 type HeadscaleService struct {
+	cfg              *config.Config
 	k8sClientBuilder *K8sClientBuilder
 	client           client.Client
 	logger           *zap.Logger
 }
 
 // NewHeadscaleService creates a new HeadscaleService with the provided configuration.
-func NewHeadscaleService(k8sClientBuilder *K8sClientBuilder, logger *zap.Logger) (*HeadscaleService, error) {
+func NewHeadscaleService(cfg *config.Config, k8sClientBuilder *K8sClientBuilder, logger *zap.Logger) (*HeadscaleService, error) {
 	// Build the controller-runtime client for Headscale CRs
 	dynamicClient, err := k8sClientBuilder.BuildControllerRuntimeClient(context.Background())
 	if err != nil {
@@ -50,6 +53,7 @@ func NewHeadscaleService(k8sClientBuilder *K8sClientBuilder, logger *zap.Logger)
 	}
 
 	return &HeadscaleService{
+		cfg:              cfg,
 		k8sClientBuilder: k8sClientBuilder,
 		client:           dynamicClient,
 		logger:           logger,
@@ -377,11 +381,9 @@ func (s *HeadscaleService) ListPreAuthKeys(ctx context.Context, namespace, seedC
 }
 
 // ListNodes lists all nodes in the Headscale instance for the given cluster.
-// It retrieves the API key from the headscale-api-key secret and calls the Headscale gRPC API.
+// It retrieves the API key from the headscale-api-key secret and calls the Headscale gRPC API
+// via the external gRPC endpoint exposed through Traefik.
 func (s *HeadscaleService) ListNodes(ctx context.Context, cluster *domain.Cluster) ([]*hsv1.Node, error) {
-	// HeadscaleGRPCPort is the default gRPC port for Headscale.
-	const HeadscaleGRPCPort = 50443
-
 	if cluster == nil {
 		return nil, errClusterNil
 	}
@@ -405,19 +407,25 @@ func (s *HeadscaleService) ListNodes(ctx context.Context, cluster *domain.Cluste
 		return nil, fmt.Errorf("failed to get headscale API key: %w", err)
 	}
 
-	// Build the gRPC service address
-	serviceAddr := fmt.Sprintf("%s.%s.svc:%d", domain.HeadscaleInstanceName, namespace, HeadscaleGRPCPort)
+	// Build the external gRPC service address using the domain template
+	// The gRPC endpoint is exposed at grpc.<namespace>.<domain>
+	headscaleHost := domain.GetHeadscaleHost(cluster, cluster.SeedCluster, s.cfg.Kubernetes.Workload.Headscale.DomainTemplate)
+	grpcHost := "grpc." + headscaleHost + ":443"
 
-	// Create gRPC connection with API key interceptor
+	// Create gRPC connection with TLS credentials and API key interceptor
+	tlsConfig := &tls.Config{
+		MinVersion: tls.VersionTLS13,
+	}
+
 	conn, err := grpc.NewClient(
-		serviceAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpcHost,
+		grpc.WithTransportCredentials(credentials.NewTLS(tlsConfig)),
 		grpc.WithUnaryInterceptor(s.apiKeyInterceptor(apiKey)),
 	)
 	if err != nil {
 		s.logger.Error("Failed to create gRPC connection to Headscale",
 			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.String("service_addr", serviceAddr),
+			zap.String("grpc_host", grpcHost),
 			zap.Error(err))
 
 		return nil, fmt.Errorf("failed to connect to headscale gRPC: %w", err)
