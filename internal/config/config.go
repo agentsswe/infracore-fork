@@ -57,6 +57,13 @@ type Config struct {
 	Cluster struct {
 		AllowedCIDRs []string `mapstructure:"allowed_cidrs"`
 	}
+	StatusSyncer struct {
+		Enabled             bool          `mapstructure:"enabled"`
+		SyncInterval        time.Duration `mapstructure:"sync_interval"`
+		LockRefreshInterval time.Duration `mapstructure:"lock_refresh_interval"`
+		BatchSize           int           `mapstructure:"batch_size"`
+		MaxConcurrency      int           `mapstructure:"max_concurrency"`
+	}
 }
 
 func Load() (*Config, error) {

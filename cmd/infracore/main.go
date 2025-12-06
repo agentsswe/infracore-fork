@@ -158,6 +158,29 @@ func main() {
 	planHandler := handler.NewPlanHandler(planService, logger)
 	clusterVersionHandler := handler.NewClusterVersionHandler(clusterVersionService, logger)
 
+	// Initialize and start the cluster status syncer
+	statusSyncerConfig := service.StatusSyncerConfig{
+		Enabled:             cfg.StatusSyncer.Enabled,
+		SyncInterval:        cfg.StatusSyncer.SyncInterval,
+		LockRefreshInterval: cfg.StatusSyncer.LockRefreshInterval,
+		BatchSize:           cfg.StatusSyncer.BatchSize,
+		MaxConcurrency:      cfg.StatusSyncer.MaxConcurrency,
+	}
+	statusSyncer := service.NewStatusSyncer(
+		db,
+		clusterRepo,
+		clusterService,
+		headscaleService,
+		statusSyncerConfig,
+		logger,
+	)
+	statusSyncer.Start(ctx)
+	logger.Info("Started cluster status syncer",
+		zap.Bool("enabled", statusSyncerConfig.Enabled),
+		zap.Duration("sync_interval", statusSyncerConfig.SyncInterval),
+		zap.Int("batch_size", statusSyncerConfig.BatchSize),
+		zap.Int("max_concurrency", statusSyncerConfig.MaxConcurrency))
+
 	srv := server.NewServer(logger, authHandler, userHandler, workspaceHandler, regionHandler, clusterHandler, planHandler, clusterVersionHandler, regionService, cfg)
 
 	// Start server in background
@@ -185,6 +208,9 @@ func main() {
 	if err != nil {
 		logger.Error("Server shutdown failed", zap.Error(err))
 	}
+
+	// Stop the status syncer
+	statusSyncer.Stop()
 
 	// Close DB
 	err = db.Close()

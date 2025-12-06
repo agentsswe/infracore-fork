@@ -440,36 +440,6 @@ func (h *ClusterHandler) GetCluster(c *gin.Context) {
 		return
 	}
 
-	// Fetch cluster ready status from seed cluster
-	clusterReady, err := h.clusterSvc.GetClusterReady(c.Request.Context(), cluster.SeedCluster.Slug, cluster.UUID.String(), cluster.Name)
-	if err != nil {
-		logger.Warn("Failed to get cluster ready status from seed",
-			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.Error(err))
-	}
-
-	// Check if headscale user has been created
-	headscaleUserCreated, err := h.headscaleSvc.UserExists(c.Request.Context(), cluster, cluster.UUID.String(), cluster.SeedCluster.Slug)
-	if err != nil {
-		logger.Warn("Failed to check headscale user status",
-			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.String("namespace", cluster.UUID.String()),
-			zap.Error(err))
-	}
-
-	// Persist status to database if changed
-	if clusterReady != cluster.ClusterReady || headscaleUserCreated != cluster.HeadscaleCreated {
-		cluster.ClusterReady = clusterReady
-		cluster.HeadscaleCreated = headscaleUserCreated
-
-		updateErr := h.clusterRepo.UpdateStatus(c.Request.Context(), cluster)
-		if updateErr != nil {
-			logger.Warn("Failed to persist cluster status",
-				zap.String("cluster_uuid", cluster.UUID.String()),
-				zap.Error(updateErr))
-		}
-	}
-
 	c.JSON(http.StatusOK, h.formatClusterResponse(cluster))
 }
 

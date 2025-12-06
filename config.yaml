@@ -44,3 +44,14 @@ cluster:
     - "192.168.0.0/16"   # Allow all 192.168.x.x networks and subnets
     - "172.16.0.0/12"    # Allow all 172.16.x.x to 172.31.x.x networks and subnets
     - "10.0.0.0/8"       # Allow all 10.x.x.x networks and subnets
+status_syncer:
+  # Enable or disable the background cluster status syncer
+  enabled: true
+  # How often to sync cluster status from seed clusters
+  sync_interval: 30s
+  # How often non-leaders retry acquiring the lock
+  lock_refresh_interval: 10s
+  # Number of clusters to process per sync run
+  batch_size: 100
+  # Max concurrent status checks per sync run
+  max_concurrency: 10
