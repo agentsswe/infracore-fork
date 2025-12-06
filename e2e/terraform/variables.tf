@@ -100,7 +100,7 @@ variable "docker_image_tag" {
 variable "allowed_ips" {
   description = "List of IP addresses allowed to access the nginx load balancer (in CIDR format, e.g., ['1.2.3.4/32', '5.6.7.8/32']). If not set, will automatically detect your current IP."
   type        = list(string)
-  default     = null
+  default     = ["172.16.0.0/12"]
 }
 
 variable "letsencrypt_email" {

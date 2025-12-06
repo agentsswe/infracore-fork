@@ -39,10 +39,6 @@ resource "helm_release" "infracore" {
       name  = "postgresql.auth.database"
       value = var.postgres_database
     },
-    {
-      name  = "config.kubernetes.workload.headscale.apikey_manager_image"
-      value = "${data.scaleway_registry_namespace.infracore.endpoint}/apikey-manager:${var.headscale_operator_version}"
-    }
   ]
 
   depends_on = [
