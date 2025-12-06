@@ -95,8 +95,6 @@ func (c *headscaleComponent) buildHeadscaleUser(namespace string, cluster *domai
 }
 
 func (c *headscaleComponent) buildIngress(namespace, host string) client.Object {
-	grpcHost := "grpc." + host
-
 	return &traefikv1alpha1.IngressRoute{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: "traefik.io/v1alpha1",
@@ -110,19 +108,7 @@ func (c *headscaleComponent) buildIngress(namespace, host string) client.Object 
 			EntryPoints: []string{"websecure"},
 			Routes: []traefikv1alpha1.Route{
 				{
-					Match: fmt.Sprintf("Host(`%s`)", host),
-					Kind:  "Rule",
-					Services: []traefikv1alpha1.Service{
-						{
-							LoadBalancerSpec: traefikv1alpha1.LoadBalancerSpec{
-								Name: domain.HeadscaleInstanceName,
-								Port: intstr.FromString("http"),
-							},
-						},
-					},
-				},
-				{
-					Match: fmt.Sprintf("Host(`%s`)", grpcHost),
+					Match: fmt.Sprintf("Host(`%s`) && HeadersRegexp(`Content-Type`, `^application/grpc`)", host),
 					Kind:  "Rule",
 					Services: []traefikv1alpha1.Service{
 						{
@@ -130,6 +116,18 @@ func (c *headscaleComponent) buildIngress(namespace, host string) client.Object 
 								Name:   domain.HeadscaleInstanceName,
 								Port:   intstr.FromString("grpc"),
 								Scheme: "h2c",
+							},
+						},
+					},
+				},
+				{
+					Match: fmt.Sprintf("Host(`%s`)", host),
+					Kind:  "Rule",
+					Services: []traefikv1alpha1.Service{
+						{
+							LoadBalancerSpec: traefikv1alpha1.LoadBalancerSpec{
+								Name: domain.HeadscaleInstanceName,
+								Port: intstr.FromString("http"),
 							},
 						},
 					},

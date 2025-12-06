@@ -408,24 +408,24 @@ func (s *HeadscaleService) ListNodes(ctx context.Context, cluster *domain.Cluste
 	}
 
 	// Build the external gRPC service address using the domain template
-	// The gRPC endpoint is exposed at grpc.<namespace>.<domain>
+	// The gRPC endpoint is exposed on the same host as HTTP, routed by Content-Type header
 	headscaleHost := domain.GetHeadscaleHost(cluster, cluster.SeedCluster, s.cfg.Kubernetes.Workload.Headscale.DomainTemplate)
-	grpcHost := "grpc." + headscaleHost + ":443"
+	grpcAddr := headscaleHost + ":443"
 
 	// Create gRPC connection with TLS credentials and API key interceptor
 	tlsConfig := &tls.Config{
-		MinVersion: tls.VersionTLS13,
+		MinVersion: tls.VersionTLS12,
 	}
 
 	conn, err := grpc.NewClient(
-		grpcHost,
+		grpcAddr,
 		grpc.WithTransportCredentials(credentials.NewTLS(tlsConfig)),
 		grpc.WithUnaryInterceptor(s.apiKeyInterceptor(apiKey)),
 	)
 	if err != nil {
 		s.logger.Error("Failed to create gRPC connection to Headscale",
 			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.String("grpc_host", grpcHost),
+			zap.String("grpc_addr", grpcAddr),
 			zap.Error(err))
 
 		return nil, fmt.Errorf("failed to connect to headscale gRPC: %w", err)
