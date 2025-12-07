@@ -1540,10 +1540,6 @@ const docTemplate = `{
                     "type": "string",
                     "example": "linux"
                 },
-                "ready": {
-                    "type": "boolean",
-                    "example": true
-                },
                 "roles": {
                     "type": "array",
                     "items": {

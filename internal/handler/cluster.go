@@ -99,7 +99,6 @@ type NodeResponse struct {
 	ContainerRuntime  string    `example:"containerd://1.7.0"   json:"container_runtime"`
 	OperatingSystem   string    `example:"linux"                json:"operating_system"`
 	Architecture      string    `example:"amd64"                json:"architecture"`
-	Ready             bool      `example:"true"                 json:"ready"`
 	SchedulingEnabled bool      `example:"true"                 json:"scheduling_enabled"`
 	CreatedAt         time.Time `example:"2024-01-15T10:30:00Z" json:"created_at"`
 }
@@ -1313,7 +1312,6 @@ func (h *ClusterHandler) ListNodes(c *gin.Context) {
 			ContainerRuntime:  node.ContainerRuntime,
 			OperatingSystem:   node.OperatingSystem,
 			Architecture:      node.Architecture,
-			Ready:             node.Ready,
 			SchedulingEnabled: node.SchedulingEnabled,
 			CreatedAt:         node.CreatedAt,
 		}

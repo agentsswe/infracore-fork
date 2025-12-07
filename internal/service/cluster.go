@@ -422,7 +422,6 @@ type NodeInfo struct {
 	OperatingSystem   string
 	Architecture      string
 	CreatedAt         time.Time
-	Ready             bool
 	SchedulingEnabled bool
 }
 
@@ -514,8 +513,7 @@ func (s *ClusterService) parseNodeInfo(node *corev1.Node) NodeInfo {
 	// Determine node readiness
 	for _, condition := range node.Status.Conditions {
 		if condition.Type == corev1.NodeReady {
-			info.Ready = condition.Status == corev1.ConditionTrue
-			if info.Ready {
+			if condition.Status == corev1.ConditionTrue {
 				info.Status = "Ready"
 			} else {
 				info.Status = "NotReady"

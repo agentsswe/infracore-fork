@@ -284,9 +284,6 @@ definitions:
       operating_system:
         example: linux
         type: string
-      ready:
-        example: true
-        type: boolean
       roles:
         example:
         - worker
