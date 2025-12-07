@@ -159,32 +159,6 @@ definitions:
         example: 1
         type: integer
     type: object
-  internal_handler.HeadscaleNodeResponse:
-    description: Headscale node information.
-    properties:
-      created_at:
-        example: "2024-01-15T10:30:00Z"
-        type: string
-      id:
-        example: 1
-        type: integer
-      ip_addresses:
-        example:
-        - 100.64.0.1
-        - fd7a:115c:a1e0::1
-        items:
-          type: string
-        type: array
-      last_seen:
-        example: "2024-01-15T10:30:00Z"
-        type: string
-      name:
-        example: node-1
-        type: string
-      online:
-        example: true
-        type: boolean
-    type: object
   internal_handler.JoinTokenInfo:
     description: Join token information.
     properties:
@@ -214,20 +188,20 @@ definitions:
           $ref: '#/definitions/internal_handler.ClusterResponse'
         type: array
     type: object
-  internal_handler.ListHeadscaleNodesResponse:
-    description: List of Headscale nodes.
-    properties:
-      nodes:
-        items:
-          $ref: '#/definitions/internal_handler.HeadscaleNodeResponse'
-        type: array
-    type: object
   internal_handler.ListJoinTokensResponse:
     description: List of join tokens.
     properties:
       tokens:
         items:
           $ref: '#/definitions/internal_handler.JoinTokenInfo'
+        type: array
+    type: object
+  internal_handler.ListNodesResponse:
+    description: List of Kubernetes nodes.
+    properties:
+      nodes:
+        items:
+          $ref: '#/definitions/internal_handler.NodeResponse'
         type: array
     type: object
   internal_handler.ListPlansResponse:
@@ -281,6 +255,49 @@ definitions:
     properties:
       message:
         example: operation completed successfully
+        type: string
+    type: object
+  internal_handler.NodeResponse:
+    description: Kubernetes node information.
+    properties:
+      architecture:
+        example: amd64
+        type: string
+      container_runtime:
+        example: containerd://1.7.0
+        type: string
+      created_at:
+        example: "2024-01-15T10:30:00Z"
+        type: string
+      external_ip:
+        example: 203.0.113.5
+        type: string
+      internal_ip:
+        example: 10.0.0.5
+        type: string
+      kubelet_version:
+        example: v1.29.0
+        type: string
+      name:
+        example: node-1
+        type: string
+      operating_system:
+        example: linux
+        type: string
+      ready:
+        example: true
+        type: boolean
+      roles:
+        example:
+        - worker
+        items:
+          type: string
+        type: array
+      scheduling_enabled:
+        example: true
+        type: boolean
+      status:
+        example: Ready
         type: string
     type: object
   internal_handler.PlanResponse:
@@ -1014,7 +1031,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_handler.ErrorResponse'
         "409":
-          description: Cluster not yet placed on a seed
+          description: Cluster not yet scheduled
           schema:
             $ref: '#/definitions/internal_handler.ErrorResponse'
         "500":
@@ -1065,7 +1082,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_handler.ErrorResponse'
         "409":
-          description: Cluster not yet placed on a seed
+          description: Cluster not yet scheduled
           schema:
             $ref: '#/definitions/internal_handler.ErrorResponse'
         "500":
@@ -1115,7 +1132,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_handler.ErrorResponse'
         "409":
-          description: Cluster not yet placed on a seed
+          description: Cluster not yet scheduled
           schema:
             $ref: '#/definitions/internal_handler.ErrorResponse'
         "500":
@@ -1127,10 +1144,9 @@ paths:
       summary: Download cluster kubeconfig
       tags:
       - Clusters
-  /workspaces/{workspace_uuid}/clusters/{uuid}/network/nodes:
+  /workspaces/{workspace_uuid}/clusters/{uuid}/nodes:
     get:
-      description: Returns all Headscale network nodes belonging to the specified
-        cluster
+      description: Returns all Kubernetes nodes belonging to the specified cluster
       parameters:
       - description: Workspace UUID
         in: path
@@ -1148,7 +1164,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/internal_handler.ListHeadscaleNodesResponse'
+            $ref: '#/definitions/internal_handler.ListNodesResponse'
         "400":
           description: Bad Request
           schema:
@@ -1165,13 +1181,17 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/internal_handler.ErrorResponse'
+        "409":
+          description: Cluster not yet scheduled
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/internal_handler.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: List network nodes in a cluster
+      summary: List nodes in a cluster
       tags:
       - Clusters
 securityDefinitions:

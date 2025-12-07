@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +14,7 @@ import (
 	"github.com/infradohq/infracore/pkg/cidrcollision"
 	cpv1 "github.com/k0sproject/k0smotron/api/controlplane/v1beta1"
 	"go.uber.org/zap"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -406,6 +408,128 @@ func (s *ClusterService) GetKubeconfig(ctx context.Context, cluster *domain.Clus
 		zap.String("namespace", namespace))
 
 	return kubeconfigData, nil
+}
+
+// NodeInfo represents information about a Kubernetes node.
+type NodeInfo struct {
+	Name              string
+	Status            string
+	Roles             []string
+	InternalIP        string
+	ExternalIP        string
+	KubeletVersion    string
+	ContainerRuntime  string
+	OperatingSystem   string
+	Architecture      string
+	CreatedAt         time.Time
+	Ready             bool
+	SchedulingEnabled bool
+}
+
+// ListNodes retrieves all nodes from the workload cluster.
+// It uses the cluster's kubeconfig stored on the seed cluster to connect to the workload cluster's API.
+func (s *ClusterService) ListNodes(ctx context.Context, cluster *domain.Cluster) ([]NodeInfo, error) {
+	if cluster == nil {
+		return nil, domain.ErrClusterNotFound
+	}
+
+	if cluster.SeedCluster == nil || cluster.SeedCluster.Slug == "" {
+		return nil, errSeedClusterSlugRequired
+	}
+
+	namespace := cluster.GetNamespace()
+
+	// Build a clientset for the workload cluster
+	clientset, err := s.k8sClientBuilder.BuildWorkloadClusterClientset(
+		ctx,
+		cluster.SeedCluster.Slug,
+		namespace,
+		cluster.Name,
+	)
+	if err != nil {
+		s.logger.Error("Failed to build workload cluster clientset",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("namespace", namespace),
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to build workload cluster clientset: %w", err)
+	}
+
+	// List all nodes from the workload cluster
+	nodeList, err := clientset.CoreV1().Nodes().List(ctx, metav1.ListOptions{})
+	if err != nil {
+		s.logger.Error("Failed to list nodes from workload cluster",
+			zap.String("cluster_uuid", cluster.UUID.String()),
+			zap.String("namespace", namespace),
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to list nodes from workload cluster: %w", err)
+	}
+
+	nodes := make([]NodeInfo, 0, len(nodeList.Items))
+	for _, node := range nodeList.Items {
+		nodeInfo := s.parseNodeInfo(&node)
+		nodes = append(nodes, nodeInfo)
+	}
+
+	s.logger.Debug("Successfully listed nodes from workload cluster",
+		zap.String("cluster_uuid", cluster.UUID.String()),
+		zap.String("namespace", namespace),
+		zap.Int("count", len(nodes)))
+
+	return nodes, nil
+}
+
+// parseNodeInfo extracts relevant information from a Kubernetes Node object.
+func (s *ClusterService) parseNodeInfo(node *corev1.Node) NodeInfo {
+	info := NodeInfo{
+		Name:              node.Name,
+		CreatedAt:         node.CreationTimestamp.Time,
+		SchedulingEnabled: !node.Spec.Unschedulable,
+	}
+
+	// Extract roles from labels
+	for label := range node.Labels {
+		if role, found := strings.CutPrefix(label, "node-role.kubernetes.io/"); found {
+			info.Roles = append(info.Roles, role)
+		}
+	}
+
+	// Extract addresses
+	for _, addr := range node.Status.Addresses {
+		switch addr.Type { //nolint:exhaustive // only handling relevant address types
+		case corev1.NodeInternalIP:
+			info.InternalIP = addr.Address
+		case corev1.NodeExternalIP:
+			info.ExternalIP = addr.Address
+		}
+	}
+
+	// Extract node info
+	info.KubeletVersion = node.Status.NodeInfo.KubeletVersion
+	info.ContainerRuntime = node.Status.NodeInfo.ContainerRuntimeVersion
+	info.OperatingSystem = node.Status.NodeInfo.OperatingSystem
+	info.Architecture = node.Status.NodeInfo.Architecture
+
+	// Determine node readiness
+	for _, condition := range node.Status.Conditions {
+		if condition.Type == corev1.NodeReady {
+			info.Ready = condition.Status == corev1.ConditionTrue
+			if info.Ready {
+				info.Status = "Ready"
+			} else {
+				info.Status = "NotReady"
+			}
+
+			break
+		}
+	}
+
+	if info.Status == "" {
+		info.Status = "Unknown"
+	}
+
+	return info
 }
 
 // deleteClusterNamespace deletes the namespace for a cluster from the seed cluster, which will cascade delete

@@ -177,8 +177,6 @@ github.com/jinzhu/inflection v1.0.0 h1:K317FqzuhWc8YvSVlFMCCUb36O/S9MCKRDI7QkRKD
 github.com/jinzhu/inflection v1.0.0/go.mod h1:h+uFLlag+Qp1Va5pdKtLDYj+kHp5pxUVkryuEj+Srlc=
 github.com/json-iterator/go v1.1.13-0.20220915233716-71ac16282d12 h1:9Nu54bhS/H/Kgo2/7xNSUuC5G28VR8ljfrLKU2G4IjU=
 github.com/json-iterator/go v1.1.13-0.20220915233716-71ac16282d12/go.mod h1:TBzl5BIHNXfS9+C35ZyJaklL7mLDbgUkcgXzSLa8Tk0=
-github.com/juanfont/headscale v0.27.1 h1:BSvxiQX3GBgLUrAO3fpYnftnBUAUqgLkZVpS4G+b82c=
-github.com/juanfont/headscale v0.27.1/go.mod h1:MD56ISg1SHt7NvnzOCAt+CIBnDmzftxTknbElPHkfc0=
 github.com/k0sproject/k0smotron v1.10.1 h1:HeZu8PCrhNvyIv2SRQf27wmlTANW+mMhMwsvxwwmetE=
 github.com/k0sproject/k0smotron v1.10.1/go.mod h1:uy50+IOv0SyEHAuAnzNA2oVKHhmVmE7V1N8k2J9L5Kc=
 github.com/k0sproject/version v0.6.0 h1:Wi8wu9j+H36+okIQA47o/YHbzNpKeIYj8IjGdJOdqsI=

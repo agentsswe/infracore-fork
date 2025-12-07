@@ -105,7 +105,7 @@ func NewServer(
 				protectedRegion.GET("/workspaces/:workspace_uuid/clusters/:uuid/join-token/:token_name", clusterHandler.GetJoinToken)
 				protectedRegion.GET("/workspaces/:workspace_uuid/clusters/:uuid/join-tokens", clusterHandler.ListJoinTokens)
 				protectedRegion.GET("/workspaces/:workspace_uuid/clusters/:uuid/kubeconfig", clusterHandler.DownloadKubeconfig)
-				protectedRegion.GET("/workspaces/:workspace_uuid/clusters/:uuid/network/nodes", clusterHandler.ListNetworkNodes)
+				protectedRegion.GET("/workspaces/:workspace_uuid/clusters/:uuid/nodes", clusterHandler.ListNodes)
 			}
 		}
 	}

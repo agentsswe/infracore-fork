@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"time"
@@ -10,23 +9,17 @@ import (
 	headscalev1beta1 "github.com/infradohq/headscale-operator/api/v1beta1"
 	"github.com/infradohq/infracore/internal/config"
 	"github.com/infradohq/infracore/internal/domain"
-	hsv1 "github.com/juanfont/headscale/gen/go/headscale/v1"
 	"go.uber.org/zap"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/metadata"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 var (
-	errClusterNil                 = errors.New("cluster cannot be nil")
-	errNamespaceRequired          = errors.New("namespace is required")
-	errHeadscaleSecretRequired    = errors.New("headscale secret name is required")
-	errHeadscaleSecretMissing     = errors.New("headscale secret missing key data")
-	errSeedClusterRequired        = errors.New("seed cluster reference is required")
-	errHeadscaleAPIKeyDataMissing = errors.New("headscale API key secret missing 'api-key' data")
+	errClusterNil              = errors.New("cluster cannot be nil")
+	errNamespaceRequired       = errors.New("namespace is required")
+	errHeadscaleSecretRequired = errors.New("headscale secret name is required")
+	errHeadscaleSecretMissing  = errors.New("headscale secret missing key data")
 )
 
 // ErrHeadscaleKeyNotReady indicates that the Headscale preauth key secret is not yet available.
@@ -378,136 +371,4 @@ func (s *HeadscaleService) ListPreAuthKeys(ctx context.Context, namespace, seedC
 		zap.Int("count", len(preAuthKeyList.Items)))
 
 	return preAuthKeyList, nil
-}
-
-// ListNodes lists all nodes in the Headscale instance for the given cluster.
-// It retrieves the API key from the headscale-api-key secret and calls the Headscale gRPC API
-// via the external gRPC endpoint exposed through Traefik.
-func (s *HeadscaleService) ListNodes(ctx context.Context, cluster *domain.Cluster) ([]*hsv1.Node, error) {
-	if cluster == nil {
-		return nil, errClusterNil
-	}
-
-	if cluster.SeedCluster == nil {
-		return nil, errSeedClusterRequired
-	}
-
-	namespace := cluster.GetNamespace()
-	seedClusterSlug := cluster.SeedCluster.Slug
-
-	// Get the API key from the secret
-	apiKey, err := s.getAPIKey(ctx, namespace, seedClusterSlug)
-	if err != nil {
-		s.logger.Error("Failed to get Headscale API key",
-			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.String("namespace", namespace),
-			zap.String("seed_cluster_slug", seedClusterSlug),
-			zap.Error(err))
-
-		return nil, fmt.Errorf("failed to get headscale API key: %w", err)
-	}
-
-	// Build the external gRPC service address using the domain template
-	// The gRPC endpoint is exposed on the same host as HTTP, routed by Content-Type header
-	headscaleHost := domain.GetHeadscaleHost(cluster, cluster.SeedCluster, s.cfg.Kubernetes.Workload.Headscale.DomainTemplate)
-	grpcAddr := headscaleHost + ":443"
-
-	// Create gRPC connection with TLS credentials and API key interceptor
-	tlsConfig := &tls.Config{
-		MinVersion: tls.VersionTLS12,
-	}
-
-	conn, err := grpc.NewClient(
-		grpcAddr,
-		grpc.WithTransportCredentials(credentials.NewTLS(tlsConfig)),
-		grpc.WithUnaryInterceptor(s.apiKeyInterceptor(apiKey)),
-	)
-	if err != nil {
-		s.logger.Error("Failed to create gRPC connection to Headscale",
-			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.String("grpc_addr", grpcAddr),
-			zap.Error(err))
-
-		return nil, fmt.Errorf("failed to connect to headscale gRPC: %w", err)
-	}
-
-	defer func() {
-		closeErr := conn.Close()
-		if closeErr != nil {
-			s.logger.Error("Failed to close gRPC connection",
-				zap.Error(closeErr))
-		}
-	}()
-
-	// Create the gRPC client
-	client := hsv1.NewHeadscaleServiceClient(conn)
-
-	// Call ListNodes
-	resp, err := client.ListNodes(ctx, &hsv1.ListNodesRequest{})
-	if err != nil {
-		s.logger.Error("Failed to list nodes from Headscale",
-			zap.String("cluster_uuid", cluster.UUID.String()),
-			zap.String("namespace", namespace),
-			zap.Error(err))
-
-		return nil, fmt.Errorf("failed to list nodes from headscale: %w", err)
-	}
-
-	nodes := resp.GetNodes()
-
-	s.logger.Debug("Successfully listed nodes from Headscale",
-		zap.String("cluster_uuid", cluster.UUID.String()),
-		zap.String("namespace", namespace),
-		zap.Int("count", len(nodes)))
-
-	return nodes, nil
-}
-
-// apiKeyInterceptor creates a unary interceptor that adds the API key to the request context.
-func (s *HeadscaleService) apiKeyInterceptor(apiKey string) grpc.UnaryClientInterceptor {
-	return func(
-		ctx context.Context,
-		method string,
-		req, reply any,
-		cc *grpc.ClientConn,
-		invoker grpc.UnaryInvoker,
-		opts ...grpc.CallOption,
-	) error {
-		if apiKey != "" {
-			ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+apiKey)
-		}
-
-		return invoker(ctx, method, req, reply, cc, opts...)
-	}
-}
-
-// getAPIKey retrieves the Headscale API key from the secret in the cluster's namespace.
-func (s *HeadscaleService) getAPIKey(ctx context.Context, namespace, seedClusterSlug string) (string, error) {
-	// headscaleAPIKeySecretName is the default name of the secret containing the Headscale API key.
-	const headscaleAPIKeySecretName = "headscale-api-key" //nolint:gosec // This is not a credential, just a secret name
-
-	if namespace == "" {
-		return "", errNamespaceRequired
-	}
-
-	clientset, err := s.k8sClientBuilder.BuildClientset(ctx, seedClusterSlug)
-	if err != nil {
-		return "", fmt.Errorf("failed to build clientset for seed cluster: %w", err)
-	}
-
-	secret, err := clientset.CoreV1().Secrets(namespace).Get(ctx, headscaleAPIKeySecretName, metav1.GetOptions{})
-	if err != nil {
-		if apierrors.IsNotFound(err) {
-			return "", fmt.Errorf("headscale API key secret not found: %w", err)
-		}
-
-		return "", fmt.Errorf("failed to fetch headscale API key secret: %w", err)
-	}
-
-	apiKey, ok := secret.Data["api-key"]
-	if !ok || len(apiKey) == 0 {
-		return "", errHeadscaleAPIKeyDataMissing
-	}
-
-	return string(apiKey), nil
 }

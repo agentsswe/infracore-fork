@@ -310,6 +310,71 @@ func (b *K8sClientBuilder) VerifySecretExists(ctx context.Context, seedClusterSl
 	return nil
 }
 
+// BuildWorkloadClusterClientset creates a Kubernetes clientset for a workload cluster.
+// It retrieves the kubeconfig from a Secret stored in the cluster's namespace on the seed cluster.
+// The Secret name follows the pattern: <clusterName>-kubeconfig with the key "value".
+func (b *K8sClientBuilder) BuildWorkloadClusterClientset(ctx context.Context, seedClusterSlug, clusterNamespace, clusterName string) (kubernetes.Interface, error) {
+	// First, build a clientset for the seed cluster to retrieve the workload cluster's kubeconfig
+	seedClientset, err := b.BuildClientset(ctx, seedClusterSlug)
+	if err != nil {
+		return nil, fmt.Errorf("failed to build seed cluster clientset: %w", err)
+	}
+
+	secretName := clusterName + "-kubeconfig"
+
+	b.logger.Debug("Retrieving workload cluster kubeconfig from Secret",
+		zap.String("secret_name", secretName),
+		zap.String("namespace", clusterNamespace),
+		zap.String("seed_cluster_slug", seedClusterSlug))
+
+	secret, err := seedClientset.CoreV1().Secrets(clusterNamespace).Get(ctx, secretName, metav1.GetOptions{})
+	if err != nil {
+		b.logger.Error("Failed to retrieve workload cluster kubeconfig Secret",
+			zap.String("secret_name", secretName),
+			zap.String("namespace", clusterNamespace),
+			zap.String("seed_cluster_slug", seedClusterSlug),
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to retrieve workload cluster kubeconfig secret %s/%s: %w", clusterNamespace, secretName, err)
+	}
+
+	kubeconfigData, ok := secret.Data["value"]
+	if !ok || len(kubeconfigData) == 0 {
+		b.logger.Error("Secret does not contain value key or is empty",
+			zap.String("secret_name", secretName),
+			zap.String("namespace", clusterNamespace))
+
+		return nil, fmt.Errorf("%w: %s/%s", errSecretMissingKubeconfigKey, clusterNamespace, secretName)
+	}
+
+	config, err := clientcmd.RESTConfigFromKubeConfig(kubeconfigData)
+	if err != nil {
+		b.logger.Error("Failed to parse workload cluster kubeconfig",
+			zap.String("secret_name", secretName),
+			zap.String("namespace", clusterNamespace),
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to parse workload cluster kubeconfig from secret %s: %w", secretName, err)
+	}
+
+	clientset, err := kubernetes.NewForConfig(config)
+	if err != nil {
+		b.logger.Error("Failed to create workload cluster Kubernetes clientset",
+			zap.String("namespace", clusterNamespace),
+			zap.String("cluster_name", clusterName),
+			zap.Error(err))
+
+		return nil, fmt.Errorf("failed to create workload cluster clientset: %w", err)
+	}
+
+	b.logger.Info("Successfully created clientset for workload cluster",
+		zap.String("cluster_name", clusterName),
+		zap.String("namespace", clusterNamespace),
+		zap.String("api_server", config.Host))
+
+	return clientset, nil
+}
+
 func (b *K8sClientBuilder) namespaceForSeed(seedClusterSlug string) (string, error) {
 	if strings.TrimSpace(seedClusterSlug) == "" {
 		b.logger.Error("Seed cluster slug is empty", zap.Error(errSeedClusterSlugEmpty))

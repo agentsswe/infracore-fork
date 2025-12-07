@@ -87,21 +87,27 @@ type ListJoinTokensResponse struct {
 	Tokens []JoinTokenInfo `json:"tokens"`
 }
 
-// HeadscaleNodeResponse represents a Headscale node in responses.
-// @Description Headscale node information.
-type HeadscaleNodeResponse struct {
-	ID          uint64     `example:"1"                            json:"id"`
-	Name        string     `example:"node-1"                       json:"name"`
-	IPAddresses []string   `example:"100.64.0.1,fd7a:115c:a1e0::1" json:"ip_addresses"`
-	Online      bool       `example:"true"                         json:"online"`
-	LastSeen    *time.Time `example:"2024-01-15T10:30:00Z"         json:"last_seen,omitempty"`
-	CreatedAt   *time.Time `example:"2024-01-15T10:30:00Z"         json:"created_at,omitempty"`
+// NodeResponse represents a Kubernetes node in responses.
+// @Description Kubernetes node information.
+type NodeResponse struct {
+	Name              string    `example:"node-1"               json:"name"`
+	Status            string    `example:"Ready"                json:"status"`
+	Roles             []string  `example:"worker"               json:"roles"`
+	InternalIP        string    `example:"10.0.0.5"             json:"internal_ip,omitempty"`
+	ExternalIP        string    `example:"203.0.113.5"          json:"external_ip,omitempty"`
+	KubeletVersion    string    `example:"v1.29.0"              json:"kubelet_version"`
+	ContainerRuntime  string    `example:"containerd://1.7.0"   json:"container_runtime"`
+	OperatingSystem   string    `example:"linux"                json:"operating_system"`
+	Architecture      string    `example:"amd64"                json:"architecture"`
+	Ready             bool      `example:"true"                 json:"ready"`
+	SchedulingEnabled bool      `example:"true"                 json:"scheduling_enabled"`
+	CreatedAt         time.Time `example:"2024-01-15T10:30:00Z" json:"created_at"`
 }
 
-// ListHeadscaleNodesResponse represents the list of Headscale nodes response.
-// @Description List of Headscale nodes.
-type ListHeadscaleNodesResponse struct {
-	Nodes []HeadscaleNodeResponse `json:"nodes"`
+// ListNodesResponse represents the list of Kubernetes nodes response.
+// @Description List of Kubernetes nodes.
+type ListNodesResponse struct {
+	Nodes []NodeResponse `json:"nodes"`
 }
 
 var (
@@ -746,7 +752,7 @@ func (h *ClusterHandler) CreateJoinToken(c *gin.Context) {
 // @Failure      401             {object}  ErrorResponse
 // @Failure      403             {object}  ErrorResponse
 // @Failure      404             {object}  ErrorResponse
-// @Failure      409             {object}  ErrorResponse  "Cluster not yet placed on a seed"
+// @Failure      409             {object}  ErrorResponse  "Cluster not yet scheduled"
 // @Failure      500             {object}  ErrorResponse
 // @Security     BearerAuth
 // @Router       /workspaces/{workspace_uuid}/clusters/{uuid}/join-token/{token_name} [get]
@@ -825,7 +831,7 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 	if cluster.SeedCluster == nil {
 		logger.Error("Cluster missing seed cluster reference",
 			zap.String("cluster_uuid", cluster.UUID.String()))
-		c.JSON(http.StatusConflict, ErrorResponse{Error: "cluster not yet placed on a seed"})
+		c.JSON(http.StatusConflict, ErrorResponse{Error: "cluster not yet scheduled"})
 
 		return
 	}
@@ -914,7 +920,7 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 // @Failure      401             {object}  ErrorResponse
 // @Failure      403             {object}  ErrorResponse
 // @Failure      404             {object}  ErrorResponse
-// @Failure      409             {object}  ErrorResponse  "Cluster not yet placed on a seed"
+// @Failure      409             {object}  ErrorResponse  "Cluster not yet scheduled"
 // @Failure      500             {object}  ErrorResponse
 // @Security     BearerAuth
 // @Router       /workspaces/{workspace_uuid}/clusters/{uuid}/join-tokens [get]
@@ -996,7 +1002,7 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 	if cluster.SeedCluster == nil {
 		logger.Error("Cluster missing seed cluster reference",
 			zap.String("cluster_uuid", cluster.UUID.String()))
-		c.JSON(http.StatusConflict, ErrorResponse{Error: "cluster not yet placed on a seed"})
+		c.JSON(http.StatusConflict, ErrorResponse{Error: "cluster not yet scheduled"})
 
 		return
 	}
@@ -1054,7 +1060,7 @@ func (h *ClusterHandler) ListJoinTokens(c *gin.Context) {
 // @Failure      401             {object}  ErrorResponse
 // @Failure      403             {object}  ErrorResponse
 // @Failure      404             {object}  ErrorResponse
-// @Failure      409             {object}  ErrorResponse  "Cluster not yet placed on a seed"
+// @Failure      409             {object}  ErrorResponse  "Cluster not yet scheduled"
 // @Failure      500             {object}  ErrorResponse
 // @Security     BearerAuth
 // @Router       /workspaces/{workspace_uuid}/clusters/{uuid}/kubeconfig [get]
@@ -1136,7 +1142,7 @@ func (h *ClusterHandler) DownloadKubeconfig(c *gin.Context) {
 	if cluster.SeedCluster == nil {
 		logger.Error("Cluster missing seed cluster reference",
 			zap.String("cluster_uuid", cluster.UUID.String()))
-		c.JSON(http.StatusConflict, ErrorResponse{Error: "cluster not yet placed on a seed"})
+		c.JSON(http.StatusConflict, ErrorResponse{Error: "cluster not yet scheduled"})
 
 		return
 	}
@@ -1170,22 +1176,23 @@ func (h *ClusterHandler) DownloadKubeconfig(c *gin.Context) {
 	c.Data(http.StatusOK, "application/x-yaml", kubeconfig)
 }
 
-// ListNetworkNodes godoc
-// @Summary      List network nodes in a cluster
-// @Description  Returns all Headscale network nodes belonging to the specified cluster
+// ListNodes godoc
+// @Summary      List nodes in a cluster
+// @Description  Returns all Kubernetes nodes belonging to the specified cluster
 // @Tags         Clusters
 // @Produce      json
 // @Param        workspace_uuid  path      string  true  "Workspace UUID"
 // @Param        uuid            path      string  true  "Cluster UUID"
-// @Success      200             {object}  ListHeadscaleNodesResponse
+// @Success      200             {object}  ListNodesResponse
 // @Failure      400             {object}  ErrorResponse
 // @Failure      401             {object}  ErrorResponse
 // @Failure      403             {object}  ErrorResponse
 // @Failure      404             {object}  ErrorResponse
+// @Failure      409             {object}  ErrorResponse  "Cluster not yet scheduled"
 // @Failure      500             {object}  ErrorResponse
 // @Security     BearerAuth
-// @Router       /workspaces/{workspace_uuid}/clusters/{uuid}/network/nodes [get]
-func (h *ClusterHandler) ListNetworkNodes(c *gin.Context) {
+// @Router       /workspaces/{workspace_uuid}/clusters/{uuid}/nodes [get]
+func (h *ClusterHandler) ListNodes(c *gin.Context) {
 	requestID := c.GetString("request_id")
 	logger := h.logger.With(zap.String("request_id", requestID))
 
@@ -1270,38 +1277,45 @@ func (h *ClusterHandler) ListNetworkNodes(c *gin.Context) {
 		return
 	}
 
-	// List nodes from Headscale
-	nodes, err := h.headscaleSvc.ListNodes(c.Request.Context(), cluster)
+	if cluster.SeedCluster == nil {
+		logger.Error("Cluster missing seed cluster reference",
+			zap.String("cluster_uuid", cluster.UUID.String()))
+		c.JSON(http.StatusConflict, ErrorResponse{Error: "cluster not yet scheduled"})
+
+		return
+	}
+
+	// List nodes from the workload cluster
+	nodes, err := h.clusterSvc.ListNodes(c.Request.Context(), cluster)
 	if err != nil {
-		logger.Error("Failed to list nodes from Headscale",
+		logger.Error("Failed to list nodes from cluster",
 			zap.String("cluster_uuid", clusterUUID.String()),
 			zap.Error(err))
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to list nodes"})
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
 
 		return
 	}
 
 	// Convert to response format
-	response := ListHeadscaleNodesResponse{
-		Nodes: make([]HeadscaleNodeResponse, 0, len(nodes)),
+	response := ListNodesResponse{
+		Nodes: make([]NodeResponse, 0, len(nodes)),
 	}
 
 	for _, node := range nodes {
-		nodeResp := HeadscaleNodeResponse{
-			ID:          node.GetId(),
-			Name:        node.GetName(),
-			IPAddresses: node.GetIpAddresses(),
-			Online:      node.GetOnline(),
-		}
-
-		if node.GetLastSeen() != nil {
-			lastSeen := node.GetLastSeen().AsTime()
-			nodeResp.LastSeen = &lastSeen
-		}
-
-		if node.GetCreatedAt() != nil {
-			createdAt := node.GetCreatedAt().AsTime()
-			nodeResp.CreatedAt = &createdAt
+		nodeResp := NodeResponse{
+			Name:              node.Name,
+			Status:            node.Status,
+			Roles:             node.Roles,
+			InternalIP:        node.InternalIP,
+			ExternalIP:        node.ExternalIP,
+			KubeletVersion:    node.KubeletVersion,
+			ContainerRuntime:  node.ContainerRuntime,
+			OperatingSystem:   node.OperatingSystem,
+			Architecture:      node.Architecture,
+			Ready:             node.Ready,
+			SchedulingEnabled: node.SchedulingEnabled,
+			CreatedAt:         node.CreatedAt,
 		}
 
 		response.Nodes = append(response.Nodes, nodeResp)

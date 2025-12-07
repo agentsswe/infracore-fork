@@ -108,19 +108,6 @@ func (c *headscaleComponent) buildIngress(namespace, host string) client.Object 
 			EntryPoints: []string{"websecure"},
 			Routes: []traefikv1alpha1.Route{
 				{
-					Match: fmt.Sprintf("Host(`%s`) && PathPrefix(`/headscale.v1.HeadscaleService/`)", host),
-					Kind:  "Rule",
-					Services: []traefikv1alpha1.Service{
-						{
-							LoadBalancerSpec: traefikv1alpha1.LoadBalancerSpec{
-								Name:   domain.HeadscaleInstanceName,
-								Port:   intstr.FromString("grpc"),
-								Scheme: "h2c",
-							},
-						},
-					},
-				},
-				{
 					Match: fmt.Sprintf("Host(`%s`)", host),
 					Kind:  "Rule",
 					Services: []traefikv1alpha1.Service{

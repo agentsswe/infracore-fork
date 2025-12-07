@@ -897,7 +897,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "Cluster not yet placed on a seed",
+                        "description": "Cluster not yet scheduled",
                         "schema": {
                             "$ref": "#/definitions/internal_handler.ErrorResponse"
                         }
@@ -974,7 +974,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "Cluster not yet placed on a seed",
+                        "description": "Cluster not yet scheduled",
                         "schema": {
                             "$ref": "#/definitions/internal_handler.ErrorResponse"
                         }
@@ -1051,7 +1051,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "Cluster not yet placed on a seed",
+                        "description": "Cluster not yet scheduled",
                         "schema": {
                             "$ref": "#/definitions/internal_handler.ErrorResponse"
                         }
@@ -1065,21 +1065,21 @@ const docTemplate = `{
                 }
             }
         },
-        "/workspaces/{workspace_uuid}/clusters/{uuid}/network/nodes": {
+        "/workspaces/{workspace_uuid}/clusters/{uuid}/nodes": {
             "get": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns all Headscale network nodes belonging to the specified cluster",
+                "description": "Returns all Kubernetes nodes belonging to the specified cluster",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Clusters"
                 ],
-                "summary": "List network nodes in a cluster",
+                "summary": "List nodes in a cluster",
                 "parameters": [
                     {
                         "type": "string",
@@ -1100,7 +1100,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/internal_handler.ListHeadscaleNodesResponse"
+                            "$ref": "#/definitions/internal_handler.ListNodesResponse"
                         }
                     },
                     "400": {
@@ -1123,6 +1123,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_handler.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Cluster not yet scheduled",
                         "schema": {
                             "$ref": "#/definitions/internal_handler.ErrorResponse"
                         }
@@ -1355,42 +1361,6 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_handler.HeadscaleNodeResponse": {
-            "description": "Headscale node information.",
-            "type": "object",
-            "properties": {
-                "created_at": {
-                    "type": "string",
-                    "example": "2024-01-15T10:30:00Z"
-                },
-                "id": {
-                    "type": "integer",
-                    "example": 1
-                },
-                "ip_addresses": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "100.64.0.1",
-                        "fd7a:115c:a1e0::1"
-                    ]
-                },
-                "last_seen": {
-                    "type": "string",
-                    "example": "2024-01-15T10:30:00Z"
-                },
-                "name": {
-                    "type": "string",
-                    "example": "node-1"
-                },
-                "online": {
-                    "type": "boolean",
-                    "example": true
-                }
-            }
-        },
         "internal_handler.JoinTokenInfo": {
             "description": "Join token information.",
             "type": "object",
@@ -1433,18 +1403,6 @@ const docTemplate = `{
                 }
             }
         },
-        "internal_handler.ListHeadscaleNodesResponse": {
-            "description": "List of Headscale nodes.",
-            "type": "object",
-            "properties": {
-                "nodes": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/internal_handler.HeadscaleNodeResponse"
-                    }
-                }
-            }
-        },
         "internal_handler.ListJoinTokensResponse": {
             "description": "List of join tokens.",
             "type": "object",
@@ -1453,6 +1411,18 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/internal_handler.JoinTokenInfo"
+                    }
+                }
+            }
+        },
+        "internal_handler.ListNodesResponse": {
+            "description": "List of Kubernetes nodes.",
+            "type": "object",
+            "properties": {
+                "nodes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handler.NodeResponse"
                     }
                 }
             }
@@ -1531,6 +1501,65 @@ const docTemplate = `{
                 "message": {
                     "type": "string",
                     "example": "operation completed successfully"
+                }
+            }
+        },
+        "internal_handler.NodeResponse": {
+            "description": "Kubernetes node information.",
+            "type": "object",
+            "properties": {
+                "architecture": {
+                    "type": "string",
+                    "example": "amd64"
+                },
+                "container_runtime": {
+                    "type": "string",
+                    "example": "containerd://1.7.0"
+                },
+                "created_at": {
+                    "type": "string",
+                    "example": "2024-01-15T10:30:00Z"
+                },
+                "external_ip": {
+                    "type": "string",
+                    "example": "203.0.113.5"
+                },
+                "internal_ip": {
+                    "type": "string",
+                    "example": "10.0.0.5"
+                },
+                "kubelet_version": {
+                    "type": "string",
+                    "example": "v1.29.0"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "node-1"
+                },
+                "operating_system": {
+                    "type": "string",
+                    "example": "linux"
+                },
+                "ready": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "worker"
+                    ]
+                },
+                "scheduling_enabled": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "status": {
+                    "type": "string",
+                    "example": "Ready"
                 }
             }
         },
