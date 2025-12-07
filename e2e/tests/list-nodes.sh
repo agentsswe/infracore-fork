@@ -30,7 +30,7 @@ if [ -z "$cluster_uuid" ]; then
 fi
 
 # Fetch network nodes for the cluster
-response=$(curl -s "http://us-east-1.api.infrado.com/v1/workspaces/$workspace_uuid/clusters/$cluster_uuid/network/nodes" \
+response=$(curl -s "http://us-east-1.api.infrado.com/v1/workspaces/$workspace_uuid/clusters/$cluster_uuid/nodes" \
   --header "Authorization: Bearer $access_token")
 
 # Output the response
