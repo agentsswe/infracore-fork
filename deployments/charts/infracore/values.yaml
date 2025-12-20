@@ -36,6 +36,12 @@ resources: {}
   #   cpu: 100m
   #   memory: 128Mi
 
+readinessProbe:
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
 nodeSelector: {}
 
 tolerations: []
