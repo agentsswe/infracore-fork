@@ -88,13 +88,13 @@ func NewServer(
 		{
 			protected.POST("/refresh-token", authHandler.RefreshToken)
 			protected.GET("/user", userHandler.GetSelf)
+			protected.GET("/workspaces", workspaceHandler.ListWorkspaces)
+			protected.POST("/workspaces", workspaceHandler.CreateWorkspace)
+			protected.GET("/regions", regionHandler.ListRegions)
 
 			// Protected + Region-based routes (both middlewares)
 			protectedRegion := protected.Group("", middleware.RegionEnforcer(regionService, logger))
 			{
-				protectedRegion.GET("/workspaces", workspaceHandler.ListWorkspaces)
-				protectedRegion.POST("/workspaces", workspaceHandler.CreateWorkspace)
-				protectedRegion.GET("/regions", regionHandler.ListRegions)
 				protectedRegion.GET("/cluster/plans", planHandler.ListPlans)
 				protectedRegion.GET("/cluster/versions", clusterVersionHandler.ListVersions)
 				protectedRegion.POST("/workspaces/:workspace_uuid/clusters", clusterHandler.CreateCluster)
