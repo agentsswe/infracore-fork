@@ -985,6 +985,61 @@ paths:
       tags:
       - Clusters
   /workspaces/{workspace_uuid}/clusters/{uuid}/join-token/{token_name}:
+    delete:
+      description: Deletes a previously created join token (both Headscale and k0s
+        tokens)
+      parameters:
+      - description: Workspace UUID
+        in: path
+        name: workspace_uuid
+        required: true
+        type: string
+      - description: Cluster UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      - description: Token name
+        in: path
+        name: token_name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_handler.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "409":
+          description: Cluster not yet scheduled
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete a join token
+      tags:
+      - Clusters
     get:
       description: Retrieves a previously created join token bundle (Headscale + k0s)
         as a base64 encoded envelope

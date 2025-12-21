@@ -907,6 +907,191 @@ func (h *ClusterHandler) GetJoinToken(c *gin.Context) {
 	})
 }
 
+// DeleteJoinToken godoc
+// @Summary      Delete a join token
+// @Description  Deletes a previously created join token (both Headscale and k0s tokens)
+// @Tags         Clusters
+// @Produce      json
+// @Param        workspace_uuid  path      string  true  "Workspace UUID"
+// @Param        uuid            path      string  true  "Cluster UUID"
+// @Param        token_name      path      string  true  "Token name"
+// @Success      200             {object}  MessageResponse
+// @Failure      400             {object}  ErrorResponse
+// @Failure      401             {object}  ErrorResponse
+// @Failure      403             {object}  ErrorResponse
+// @Failure      404             {object}  ErrorResponse
+// @Failure      409             {object}  ErrorResponse  "Cluster not yet scheduled"
+// @Failure      500             {object}  ErrorResponse
+// @Security     BearerAuth
+// @Router       /workspaces/{workspace_uuid}/clusters/{uuid}/join-token/{token_name} [delete]
+func (h *ClusterHandler) DeleteJoinToken(c *gin.Context) {
+	requestID := c.GetString("request_id")
+	logger := h.logger.With(zap.String("request_id", requestID))
+
+	region, err := getRegionFromContext(c)
+	if err != nil {
+		logger.Error("Failed to load region from context", zap.Error(err))
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	logger = logger.With(zap.String("region_uuid", region.UUID.String()))
+
+	clusterUUID, err := getUUIDParam(c, "uuid")
+	if err != nil {
+		h.handleUUIDParamError(c, logger, err, "uuid")
+
+		return
+	}
+
+	logger.Debug("Processing delete join token request",
+		zap.String("cluster_uuid", clusterUUID.String()))
+
+	userUUID, err := getUserUUIDFromContext(c)
+	if err != nil {
+		logger.Error("Failed to load user UUID from context", zap.Error(err))
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	workspaceUUID, err := getUUIDParam(c, "workspace_uuid")
+	if err != nil {
+		h.handleUUIDParamError(c, logger, err, "workspace_uuid")
+
+		return
+	}
+
+	membershipErr := h.userRepo.EnsureWorkspaceMembership(c.Request.Context(), userUUID, workspaceUUID)
+	if membershipErr != nil {
+		if errors.Is(membershipErr, domain.ErrForbidden) {
+			logger.Warn("User does not have access to cluster",
+				zap.String("user_uuid", userUUID.String()),
+				zap.String("cluster_uuid", clusterUUID.String()))
+			c.JSON(http.StatusForbidden, ErrorResponse{Error: "forbidden"})
+
+			return
+		}
+
+		logger.Error("Failed to check user cluster access", zap.Error(membershipErr))
+		apiErr := SanitizeError(membershipErr)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	cluster, err := h.clusterRepo.FindByUUID(c.Request.Context(), clusterUUID)
+	if err != nil {
+		if errors.Is(err, domain.ErrClusterNotFound) {
+			logger.Warn("Cluster not found", zap.String("uuid", clusterUUID.String()))
+			c.JSON(http.StatusNotFound, ErrorResponse{Error: "cluster not found"})
+
+			return
+		}
+
+		logger.Error("Failed to find cluster", zap.Error(err))
+		apiErr := SanitizeError(err)
+		c.JSON(apiErr.Status, ErrorResponse{Error: apiErr.Message})
+
+		return
+	}
+
+	if cluster.SeedCluster == nil {
+		logger.Error("Cluster missing seed cluster reference",
+			zap.String("cluster_uuid", cluster.UUID.String()))
+		c.JSON(http.StatusConflict, ErrorResponse{Error: "cluster not yet scheduled"})
+
+		return
+	}
+
+	// Get token name from URL path parameter
+	tokenName, err := getStringParam(c, "token_name")
+	if err != nil {
+		logger.Warn("Missing token name in path",
+			zap.String("cluster_uuid", clusterUUID.String()),
+			zap.Error(err))
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "token_name required in path"})
+
+		return
+	}
+
+	namespace := cluster.GetNamespace()
+	headscaleTokenName := h.getHeadscaleTokenName(tokenName)
+	k0sTokenName := h.getK0sTokenName(tokenName)
+	seedSlug := cluster.SeedCluster.Slug
+
+	// Check if the token exists before attempting to delete
+	headscaleExists, err := h.headscaleSvc.PreAuthKeyExists(c.Request.Context(), namespace, headscaleTokenName, seedSlug)
+	if err != nil {
+		logger.Error("Failed to check Headscale token existence",
+			zap.String("cluster_uuid", clusterUUID.String()),
+			zap.String("token_name", tokenName),
+			zap.Error(err))
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to check token existence"})
+
+		return
+	}
+
+	k0sExists, err := h.k0sTokenSvc.JoinTokenExists(c.Request.Context(), namespace, k0sTokenName, seedSlug)
+	if err != nil {
+		logger.Error("Failed to check k0s token existence",
+			zap.String("cluster_uuid", clusterUUID.String()),
+			zap.String("token_name", tokenName),
+			zap.Error(err))
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to check token existence"})
+
+		return
+	}
+
+	if !headscaleExists && !k0sExists {
+		logger.Warn("Token not found",
+			zap.String("cluster_uuid", clusterUUID.String()),
+			zap.String("token_name", tokenName))
+		c.JSON(http.StatusNotFound, ErrorResponse{Error: "join token not found"})
+
+		return
+	}
+
+	// Delete the Headscale preauth key
+	if headscaleExists {
+		err = h.headscaleSvc.DeletePreAuthKey(c.Request.Context(), namespace, headscaleTokenName, seedSlug)
+		if err != nil {
+			logger.Error("Failed to delete Headscale preauth key",
+				zap.String("cluster_uuid", clusterUUID.String()),
+				zap.String("token_name", tokenName),
+				zap.Error(err))
+			c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to delete token"})
+
+			return
+		}
+	}
+
+	// Delete the k0s join token
+	if k0sExists {
+		err = h.k0sTokenSvc.DeleteJoinToken(c.Request.Context(), namespace, k0sTokenName, seedSlug)
+		if err != nil {
+			logger.Error("Failed to delete k0s join token",
+				zap.String("cluster_uuid", clusterUUID.String()),
+				zap.String("token_name", tokenName),
+				zap.Error(err))
+			c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to delete token"})
+
+			return
+		}
+	}
+
+	logger.Info("Join token deleted successfully",
+		zap.String("cluster_uuid", clusterUUID.String()),
+		zap.String("cluster_name", cluster.Name),
+		zap.String("token_name", tokenName),
+		zap.String("user_uuid", userUUID.String()))
+
+	c.JSON(http.StatusOK, MessageResponse{Message: "join token deleted successfully"})
+}
+
 // ListJoinTokens godoc
 // @Summary      List join tokens
 // @Description  Lists all join tokens for a specific cluster with their expiration times
