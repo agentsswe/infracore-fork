@@ -41,7 +41,7 @@ func (r *userRepo) Create(ctx context.Context, user *domain.User) error {
 		Exec(ctx)
 	if err != nil {
 		var pgErr pgdriver.Error
-		if errors.As(err, &pgErr) && pgErr.Field('C') == "23505" {
+		if errors.As(err, &pgErr) && pgErr.IntegrityViolation() {
 			r.logger.Warn("User already exists",
 				zap.String("email", user.Email))
 
