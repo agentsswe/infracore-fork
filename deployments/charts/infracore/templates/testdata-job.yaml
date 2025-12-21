@@ -1,0 +1,97 @@
+{{- if .Values.testData.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "infracore.fullname" . }}-testdata
+  labels:
+    {{- include "infracore.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "5"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        {{- include "infracore.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: testdata
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: testdata-import
+          image: postgres:17-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - |
+              APP_URL="http://{{ include "infracore.fullname" . }}:{{ .Values.service.port }}"
+              echo "Waiting for application to be ready at $APP_URL/readyz..."
+              until wget -q --spider "$APP_URL/readyz"; do
+                echo "Application is not ready yet. Waiting..."
+                sleep 2
+              done
+              echo "Application is ready."
+              PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_DATABASE" -f /sql/test.sql
+              echo "Test data import completed."
+          env:
+            {{- if .Values.postgresql.enabled }}
+            - name: DB_HOST
+              value: "{{ include "infracore.fullname" . }}-postgresql"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_USER
+              value: {{ .Values.postgresql.auth.username | quote }}
+            - name: DB_DATABASE
+              value: {{ .Values.postgresql.auth.database | quote }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "infracore.fullname" . }}-db
+                  key: password
+            {{- else }}
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalDatabase.secretRefs.secretName }}
+                  key: {{ .Values.externalDatabase.secretRefs.hostKey }}
+            - name: DB_PORT
+              value: {{ .Values.externalDatabase.port | quote }}
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalDatabase.secretRefs.secretName }}
+                  key: {{ .Values.externalDatabase.secretRefs.userKey }}
+            - name: DB_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalDatabase.secretRefs.secretName }}
+                  key: {{ .Values.externalDatabase.secretRefs.databaseKey }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.externalDatabase.secretRefs.secretName }}
+                  key: {{ .Values.externalDatabase.secretRefs.passwordKey }}
+            {{- end }}
+          volumeMounts:
+            - name: sql-scripts
+              mountPath: /sql
+      volumes:
+        - name: sql-scripts
+          configMap:
+            name: {{ include "infracore.fullname" . }}-testdata
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

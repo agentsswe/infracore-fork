@@ -5,6 +5,9 @@ image:
   tag: ""
   pullPolicy: IfNotPresent
 
+testData:
+  enabled: false
+
 imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
