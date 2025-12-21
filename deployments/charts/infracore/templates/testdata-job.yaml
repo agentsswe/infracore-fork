@@ -6,9 +6,8 @@ metadata:
   labels:
     {{- include "infracore.labels" . | nindent 4 }}
   annotations:
-    "helm.sh/hook": post-install,post-upgrade
-    "helm.sh/hook-weight": "5"
-    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "5"
 spec:
   ttlSecondsAfterFinished: 300
   backoffLimit: 3
