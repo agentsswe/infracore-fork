@@ -37,7 +37,9 @@ func SanitizeError(err error) APIError {
 	switch {
 	// Repository/domain errors
 	case errors.Is(err, domain.ErrUserNotFound):
-		return APIError{Status: http.StatusNotFound, Message: "user not found"}
+		return APIError{Status: http.StatusUnauthorized, Message: "invalid credentials"}
+	case errors.Is(err, domain.ErrUserAlreadyExists):
+		return APIError{Status: http.StatusConflict, Message: "user already exists"}
 	case errors.Is(err, domain.ErrWorkspaceNotFound):
 		return APIError{Status: http.StatusNotFound, Message: "workspace not found"}
 	case errors.Is(err, domain.ErrForbidden):

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/infradohq/infracore/internal/domain"
 	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/driver/pgdriver"
 	"go.uber.org/zap"
 )
 
@@ -39,6 +40,14 @@ func (r *userRepo) Create(ctx context.Context, user *domain.User) error {
 		Returning("uuid").
 		Exec(ctx)
 	if err != nil {
+		var pgErr pgdriver.Error
+		if errors.As(err, &pgErr) && pgErr.Field('C') == "23505" {
+			r.logger.Warn("User already exists",
+				zap.String("email", user.Email))
+
+			return domain.ErrUserAlreadyExists
+		}
+
 		r.logger.Error("Failed to create user",
 			zap.String("email", user.Email),
 			zap.Error(err))

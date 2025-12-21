@@ -64,6 +64,7 @@ func NewAuthHandler(authService *service.AuthService, logger *zap.Logger) *AuthH
 // @Param        request  body      SignUpRequest  true  "User registration details"
 // @Success      201      {object}  MessageResponse
 // @Failure      400      {object}  ValidationErrorsResponse
+// @Failure      409      {object}  ErrorResponse
 // @Failure      500      {object}  ErrorResponse
 // @Router       /signup [post]
 func (h *AuthHandler) SignUp(c *gin.Context) {

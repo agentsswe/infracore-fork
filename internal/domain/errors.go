@@ -5,6 +5,7 @@ import "errors"
 // Repository errors.
 var (
 	ErrUserNotFound              = errors.New("user not found")
+	ErrUserAlreadyExists         = errors.New("user already exists")
 	ErrWorkspaceNotFound         = errors.New("workspace not found")
 	ErrForbidden                 = errors.New("forbidden")
 	ErrRegionNotFound            = errors.New("region not found")
