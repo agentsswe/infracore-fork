@@ -32,7 +32,7 @@ data:
         enabled = EXCLUDED.enabled,
         updated_at = NOW();
 
-    -- Insert test seed cluster: seed1
+    -- Insert test seed cluster: mirzakhani
     -- Note: This assumes the region 'us-east-1' exists
     INSERT INTO seed_clusters (
         slug,
@@ -49,7 +49,7 @@ data:
         created_at,
         updated_at
     ) VALUES (
-        'seed1',
+        'mirzakhani',
         (SELECT uuid FROM regions WHERE slug = 'us-east-1'),
         true,
         64000,  -- 64 cores in millicores
@@ -124,7 +124,7 @@ data:
         sc.konnectivity_port_end
     FROM seed_clusters sc
     JOIN regions r ON sc.region_uuid = r.uuid
-    WHERE sc.slug = 'seed1';
+    WHERE sc.slug = 'mirzakhani';
 
     SELECT 'Cluster Versions:' as info;
     SELECT uuid, name, available FROM cluster_versions ORDER BY name;
