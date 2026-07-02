@@ -21,6 +21,8 @@ var (
 	ErrNoAvailablePorts          = errors.New("no ports available in range")
 	ErrUnknownPortType           = errors.New("unknown port type")
 	ErrInvalidPortRange          = errors.New("invalid port range")
+	ErrScalingPolicyNotFound     = errors.New("scaling policy not found")
+	ErrScalingPolicyAlreadyExists = errors.New("scaling policy already exists")
 	ErrInvalidPodCIDR            = errors.New("pod CIDR not within allowed ranges")
 	ErrInvalidServiceCIDR        = errors.New("service CIDR not within allowed ranges")
 	ErrCIDRsOverlap              = errors.New("pod CIDR and service CIDR must not overlap")

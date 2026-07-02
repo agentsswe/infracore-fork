@@ -12,6 +12,7 @@ import (
 // AutoMigrate ensures that the required database tables and indexes exist.
 func AutoMigrate(ctx context.Context, db *bun.DB, logger *zap.Logger) error {
 	db.RegisterModel((*domain.UserWorkspace)(nil))
+	db.RegisterModel((*domain.ScalingPolicy)(nil))
 
 	tables := []any{
 		(*domain.Workspace)(nil),
@@ -24,6 +25,7 @@ func AutoMigrate(ctx context.Context, db *bun.DB, logger *zap.Logger) error {
 		(*domain.ClusterVersion)(nil),
 		(*domain.Cluster)(nil),
 		(*domain.SeedClusterPortAllocation)(nil),
+		(*domain.ScalingPolicy)(nil),
 	}
 
 	for _, table := range tables {
@@ -62,6 +64,8 @@ func AutoMigrate(ctx context.Context, db *bun.DB, logger *zap.Logger) error {
 		{"idx_refresh_tokens_token", (*domain.RefreshToken)(nil), []string{"token"}, true},
 		{"idx_seed_cluster_ports_seed_port_unique", (*domain.SeedClusterPortAllocation)(nil), []string{"seed_cluster_uuid", "port"}, true},
 		{"idx_seed_cluster_ports_cluster_type_unique", (*domain.SeedClusterPortAllocation)(nil), []string{"cluster_uuid", "port_type"}, true},
+		{"idx_scaling_policies_workspace_uuid", (*domain.ScalingPolicy)(nil), []string{"workspace_uuid"}, false},
+		{"idx_scaling_policies_name_workspace", (*domain.ScalingPolicy)(nil), []string{"name", "workspace_uuid"}, true},
 	}
 
 	for _, idx := range indexes {

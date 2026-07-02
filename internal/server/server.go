@@ -34,6 +34,7 @@ func NewServer(
 	clusterHandler *handler.ClusterHandler,
 	planHandler *handler.PlanHandler,
 	clusterVersionHandler *handler.ClusterVersionHandler,
+	scalingPolicyHandler *handler.ScalingPolicyHandler,
 	regionService *service.RegionService,
 	cfg *config.Config,
 ) *Server {
@@ -112,6 +113,12 @@ func NewServer(
 				protectedRegion.GET("/workspaces/:workspace_uuid/clusters/:uuid/join-tokens", clusterHandler.ListJoinTokens)
 				protectedRegion.GET("/workspaces/:workspace_uuid/clusters/:uuid/kubeconfig", clusterHandler.DownloadKubeconfig)
 				protectedRegion.GET("/workspaces/:workspace_uuid/clusters/:uuid/nodes", clusterHandler.ListNodes)
+			protectedRegion.POST("/workspaces/:workspace_uuid/scaling-policies", scalingPolicyHandler.CreateScalingPolicy)
+			protectedRegion.GET("/workspaces/:workspace_uuid/scaling-policies", scalingPolicyHandler.ListScalingPolicies)
+			protectedRegion.GET("/workspaces/:workspace_uuid/scaling-policies/:uuid", scalingPolicyHandler.GetScalingPolicy)
+			protectedRegion.PUT("/workspaces/:workspace_uuid/scaling-policies/:uuid", scalingPolicyHandler.UpdateScalingPolicy)
+			protectedRegion.DELETE("/workspaces/:workspace_uuid/scaling-policies/:uuid", scalingPolicyHandler.DeleteScalingPolicy)
+			protectedRegion.POST("/workspaces/:workspace_uuid/scaling-policies/:uuid/evaluate", scalingPolicyHandler.EvaluateScalingPolicy)
 			}
 		}
 	}

@@ -73,6 +73,12 @@ func SanitizeError(err error) APIError {
 	case errors.Is(err, domain.ErrCIDRsOverlap):
 		return APIError{Status: http.StatusBadRequest, Message: "pod and service CIDRs must not overlap"}
 
+	// Scaling policy errors
+	case errors.Is(err, domain.ErrScalingPolicyNotFound):
+		return APIError{Status: http.StatusNotFound, Message: "scaling policy not found"}
+	case errors.Is(err, domain.ErrScalingPolicyAlreadyExists):
+		return APIError{Status: http.StatusConflict, Message: "scaling policy already exists"}
+
 	// Placement errors
 	case errors.Is(err, domain.ErrInsufficientCapacity):
 		return APIError{Status: http.StatusServiceUnavailable, Message: "insufficient capacity"}

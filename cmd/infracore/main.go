@@ -77,6 +77,7 @@ func main() {
 	seedClusterPortRepo := repository.NewSeedClusterPortRepository(db, logger)
 	clusterPlanRepo := repository.NewClusterPlanRepository(db, logger)
 	clusterVersionRepo := repository.NewClusterVersionRepository(db, logger)
+	scalingPolicyRepo := repository.NewScalingPolicyRepository(db, logger)
 
 	// Initialize services
 	validator := validator.New()
@@ -86,6 +87,7 @@ func main() {
 	userService := service.NewUserService(userRepo, logger)
 	planService := service.NewPlanService(clusterPlanRepo, logger)
 	clusterVersionService := service.NewClusterVersionService(clusterVersionRepo, logger)
+	scalingPolicyService := service.NewScalingPolicyService(scalingPolicyRepo, logger)
 
 	// Initialize placement system components
 	placementScorer := service.NewPlacementScorer(logger)
@@ -157,6 +159,7 @@ func main() {
 	)
 	planHandler := handler.NewPlanHandler(planService, logger)
 	clusterVersionHandler := handler.NewClusterVersionHandler(clusterVersionService, logger)
+	scalingPolicyHandler := handler.NewScalingPolicyHandler(scalingPolicyService, userRepo, logger)
 
 	// Initialize and start the cluster status syncer
 	statusSyncerConfig := service.StatusSyncerConfig{
@@ -181,7 +184,7 @@ func main() {
 		zap.Int("batch_size", statusSyncerConfig.BatchSize),
 		zap.Int("max_concurrency", statusSyncerConfig.MaxConcurrency))
 
-	srv := server.NewServer(logger, authHandler, userHandler, workspaceHandler, regionHandler, clusterHandler, planHandler, clusterVersionHandler, regionService, cfg)
+	srv := server.NewServer(logger, authHandler, userHandler, workspaceHandler, regionHandler, clusterHandler, planHandler, clusterVersionHandler, scalingPolicyHandler, regionService, cfg)
 
 	// Start server in background
 	go func() {
